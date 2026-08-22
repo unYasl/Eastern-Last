@@ -1,0 +1,171 @@
+plugins {
+    id 'fabric-loom' version '1.17-SNAPSHOT'
+    id 'maven-publish'
+    id 'io.freefair.lombok' version '8.6'
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
+
+repositories {
+    // Add repositories to retrieve artifacts from in here.
+    // You should only use this when depending on other mods because
+    // Loom adds the essential maven repositories to download Minecraft and libraries from automatically.
+    // See https://docs.gradle.org/current/userguide/declaring_repositories.html
+    // for more information.
+}
+
+dependencies {
+
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+
+    implementation "io.netty:netty-handler-proxy:${"4.1.111.Final"}"
+    include "io.netty:netty-handler-proxy:${"4.1.111.Final"}"
+    implementation "io.netty:netty-codec-socks:${"4.1.111.Final"}"
+    include "io.netty:netty-codec-socks:${"4.1.111.Final"}"
+
+
+    def skijaVersion = "0.143.9"
+    implementation "io.github.humbleui:skija-windows-x64:${skijaVersion}"
+    include "io.github.humbleui:skija-windows-x64:${skijaVersion}"
+    include "io.github.humbleui:skija-shared:${skijaVersion}"
+
+    implementation "io.github.humbleui:types:0.2.0"
+    include "io.github.humbleui:types:0.2.0"
+
+    def lwjglVersion = "3.3.3"
+    implementation "org.lwjgl:lwjgl-nfd:${lwjglVersion}"
+    include "org.lwjgl:lwjgl-nfd:${lwjglVersion}"
+    runtimeOnly "org.lwjgl:lwjgl-nfd:${lwjglVersion}:natives-windows"
+    include "org.lwjgl:lwjgl-nfd:${lwjglVersion}:natives-windows"
+
+    // Spotify Web API（Nitro SpotifyAPI.java 同款库，PKCE 授权 + 播放状态轮询）
+    def spotifyApiVersion = "8.4.1"
+    implementation "se.michaelthelin.spotify:spotify-web-api-java:${spotifyApiVersion}"
+    include "se.michaelthelin.spotify:spotify-web-api-java:${spotifyApiVersion}"
+    // spotify-web-api-java 传递依赖（gson 由 MC 自带，不重复打包）
+    def okhttpVersion = "4.12.0"
+    implementation "com.squareup.okhttp3:okhttp:${okhttpVersion}"
+    include "com.squareup.okhttp3:okhttp:${okhttpVersion}"
+    implementation "com.squareup.okio:okio-jvm:3.6.0"
+    include "com.squareup.okio:okio-jvm:3.6.0"
+    implementation "org.jetbrains.kotlin:kotlin-stdlib:1.9.10"
+    include "org.jetbrains.kotlin:kotlin-stdlib:1.9.10"
+    implementation "org.apache.commons:commons-lang3:3.14.0"
+    include "org.apache.commons:commons-lang3:3.14.0"
+    implementation "commons-codec:commons-codec:1.16.0"
+    include "commons-codec:commons-codec:1.16.0"
+    implementation "com.neovisionaries:nv-i18n:1.29"
+    include "com.neovisionaries:nv-i18n:1.29"
+    implementation "net.sf.jopt-simple:jopt-simple:5.0.4"
+    include "net.sf.jopt-simple:jopt-simple:5.0.4"
+
+    // Video player (JavaCV + FFmpeg)
+    def javacvVersion = "1.5.10"
+    def ffmpegVersion = "6.1.1-1.5.10"
+    def bytedecoPlatform = "windows-x86_64"
+    implementation "org.bytedeco:javacv:${javacvVersion}"
+    include "org.bytedeco:javacv:${javacvVersion}"
+    implementation "org.bytedeco:javacpp:${javacvVersion}"
+    include "org.bytedeco:javacpp:${javacvVersion}"
+    runtimeOnly "org.bytedeco:javacpp:${javacvVersion}:${bytedecoPlatform}"
+    include "org.bytedeco:javacpp:${javacvVersion}:${bytedecoPlatform}"
+    implementation "org.bytedeco:ffmpeg:${ffmpegVersion}"
+    include "org.bytedeco:ffmpeg:${ffmpegVersion}"
+    runtimeOnly "org.bytedeco:ffmpeg:${ffmpegVersion}:${bytedecoPlatform}"
+    include "org.bytedeco:ffmpeg:${ffmpegVersion}:${bytedecoPlatform}"
+
+}
+
+processResources {
+    inputs.property "version", project.version
+    inputs.property "minecraft_version", project.minecraft_version
+    inputs.property "loader_version", project.loader_version
+    filteringCharset "UTF-8"
+
+    filesMatching("fabric.mod.json") {
+        expand "version": project.version,
+                "minecraft_version": project.minecraft_version,
+                "loader_version": project.loader_version
+    }
+}
+
+// ========== 正版账号登录配置 ==========
+// 从 gradle.properties 读取账号信息，注入到 runClient 任务的启动参数中
+// 配置项：mc_username, mc_uuid, mc_accessToken, mc_userType
+// token 约 24 小时过期，过期后用 PCL 启动一次正式版游戏，再从进程命令行抓新 token 填到 gradle.properties
+// 注意：fabric-loom 1.17 的 runs 块必须放在 loom {} 内部
+loom {
+    runs {
+        client {
+            client()
+            // 只有当 gradle.properties 里配置了 mc_username 时才注入登录参数
+            if (project.hasProperty('mc_username') && project.mc_username?.trim()) {
+                programArgs '--username', project.mc_username
+                if (project.hasProperty('mc_uuid') && project.mc_uuid?.trim()) {
+                    programArgs '--uuid', project.mc_uuid
+                }
+                if (project.hasProperty('mc_accessToken') && project.mc_accessToken?.trim()) {
+                    programArgs '--accessToken', project.mc_accessToken
+                }
+                if (project.hasProperty('mc_userType') && project.mc_userType?.trim()) {
+                    programArgs '--userType', project.mc_userType
+                }
+            }
+        }
+    }
+}
+
+def targetJavaVersion = 21
+tasks.withType(JavaCompile).configureEach {
+    // ensure that the encoding is set to UTF-8, no matter what the system default is
+    // this fixes some edge cases with special characters not displaying correctly
+    // see http://yodaconditions.net/blog/fix-for-java-file-encoding-problems-with-gradle.html
+    // If Javadoc is generated, this must be specified in that task too.
+    it.options.encoding = "UTF-8"
+    if (targetJavaVersion >= 10 || JavaVersion.current().isJava10Compatible()) {
+        it.options.release.set(targetJavaVersion)
+    }
+}
+
+java {
+    def javaVersion = JavaVersion.toVersion(targetJavaVersion)
+    if (JavaVersion.current() < javaVersion) {
+        toolchain.languageVersion = JavaLanguageVersion.of(targetJavaVersion)
+    }
+    // Loom will automatically attach sourcesJar to a RemapSourcesJar task and to the "build" task
+    // if it is present.
+    // If you remove this line, sources will not be generated.
+    withSourcesJar()
+}
+
+jar {
+    from("LICENSE") {
+        rename { "${it}_${project.archives_base_name}" }
+    }
+}
+
+// configure the maven publication
+publishing {
+    publications {
+        create("mavenJava", MavenPublication) {
+            artifactId = project.archives_base_name
+            from components.java
+        }
+    }
+
+    // See https://docs.gradle.org/current/userguide/publishing_maven.html for information on how to set up publishing.
+    repositories {
+        // Add repositories to publish to here.
+        // Notice: This block does NOT have the same function as the block in the top level.
+        // The repositories here will be used for publishing your artifact, not for
+        // retrieving dependencies.
+    }
+}

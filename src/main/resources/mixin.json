@@ -1,0 +1,52 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.eastern.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "MixinBiome",
+    "MixinClientConnection$Proxy"
+  ],
+  "client": [
+    "MixinCamera",
+    "MixinChatInputSuggestor",
+    "MixinChatScreen",
+    "MixinClientConnection",
+    "MixinClientPlayerEntity",
+    "MixinClientPlayerInteractionManager",
+    "MixinEntity",
+    "MixinGameRenderer",
+    "MixinHeldItemRenderer",
+    "MixinInGameHud",
+    "MixinItemEntityRenderer",
+    "MixinKeyboard",
+    "MixinKeyboardInput",
+    "MixinLivingEntity",
+    "MixinLivingEntityRenderer",
+    "MixinMinecraftClient",
+    "MixinMotionBlurGameRenderer",
+    "MixinMotionBlurWorldRenderer",
+    "MixinMouse",
+    "MixinNetworkThreadUtils",
+    "MixinSplashOverlay",
+    "MixinPlayerEntity",
+    "MixinTitleScreen",
+    "MixinWindow",
+    "accessor.ClientPlayerEntityAccessor",
+    "accessor.ClientWorldAccessor",
+    "accessor.EntityAccessor",
+    "accessor.EntityVelocityUpdateS2CPacketAccessor",
+    "accessor.LivingEntityAccessor",
+    "accessor.MinecraftClientAccessor",
+    "accessor.NativeImageAccessor",
+    "accessor.PlayerMoveC2SPacketAccessor",
+    "accessor.PostEffectPassAccessor",
+    "accessor.PostEffectProcessorAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
+  }
+}

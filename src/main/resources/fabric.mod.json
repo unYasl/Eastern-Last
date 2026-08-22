@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "eastern",
+  "version": "${version}",
+  "name": "Eastern",
+  "description": "",
+  "authors": [],
+  "contact": {},
+  "license": "All-Rights-Reserved",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.eastern.Eastern"
+    ]
+  },
+  "mixins": [
+    "mixin.json"
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "fabric-api": "*",
+    "minecraft": "${minecraft_version}"
+  }
+}
