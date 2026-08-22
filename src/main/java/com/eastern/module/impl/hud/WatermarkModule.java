@@ -340,7 +340,9 @@ public class WatermarkModule extends HUDModule {
         float originX = getX(client.getWindow().getScaledWidth());
         float originY = getY(client.getWindow().getScaledHeight());
 
-        boolean wantBlur = !isSouthside() && !isNitro() && isBlurEnabled();   // Southside/Nitro：纯色背景，无 backdrop blur
+        // Southside：纯色背景，无 backdrop blur；Nitro 仅 Russian 开放 blur（基类 Blur 设置）
+        boolean russianBlur = isNitro() && nitroMode.is("Russian") && isBlurEnabled();
+        boolean wantBlur = (!isSouthside() && !isNitro() && isBlurEnabled()) || russianBlur;
         Surface surface = SkiaRenderer.getSurface();
         Image backdrop = wantBlur && surface != null
                 ? BlurUtil.captureBackbuffer(surface.getWidth(), surface.getHeight()) : null;
@@ -363,7 +365,7 @@ public class WatermarkModule extends HUDModule {
     private void draw(Canvas canvas, float x, float yTop, float w,
                       Image backdrop, int fbW, int fbH, float alpha) {
         if (isNitro()) {
-            drawNitro(canvas, x, yTop, alpha);
+            drawNitro(canvas, x, yTop, alpha, backdrop, fbW, fbH);
             return;
         }
         if (isSouthside()) {
@@ -385,14 +387,15 @@ public class WatermarkModule extends HUDModule {
      * Nitro 字体 y 为 top 语义（SkiaFontRenderer），Eastern SkiaRenderer y 为 baseline，
      * 转换：baseline = top - font.getMetrics().getAscent()
      */
-    private void drawNitro(Canvas canvas, float x, float yTop, float alpha) {
+    private void drawNitro(Canvas canvas, float x, float yTop, float alpha,
+                           Image backdrop, int fbW, int fbH) {
         switch (nitroMode.getValue()) {
             case "Icon" -> drawNitroIcon(canvas, x, yTop, alpha);
             case "Text" -> drawNitroText(canvas, x, yTop, alpha);
             case "Anby" -> drawNitroAnby(canvas, x, yTop, alpha);
             case "Test" -> drawNitroTest(canvas, x, yTop, alpha);
             case "Adjust" -> drawNitroAdjust(canvas, x, yTop, alpha);
-            default -> drawNitroRussian(canvas, x, yTop, alpha);
+            default -> drawNitroRussian(canvas, x, yTop, alpha, backdrop, fbW, fbH);
         }
     }
 
@@ -401,7 +404,8 @@ public class WatermarkModule extends HUDModule {
      * 关键位置公式：startY 从 8 开始，画完 "N" 后 +2.5 —— " | " 与 type 的 top 均为 14.5（相对条顶 6.5），
      * 比 "N"（top 12，相对 4）低 2.5px。
      */
-    private void drawNitroRussian(Canvas canvas, float x, float yTop, float alpha) {
+    private void drawNitroRussian(Canvas canvas, float x, float yTop, float alpha,
+                                  Image backdrop, int fbW, int fbH) {
         io.github.humbleui.skija.Font main = nitroFont("nitro-misans", NITRO_MAIN_SIZE);
         io.github.humbleui.skija.Font logo = nitroFont("nitro-icon", NITRO_LOGO_SIZE);
         io.github.humbleui.skija.Font icon = nitroFont("nitro-nico", NITRO_INFO_ICON_SIZE);
@@ -420,6 +424,29 @@ public class WatermarkModule extends HUDModule {
         java.util.function.Consumer<Paint> shadowFilter = nitroShadow.getValue()
                 ? paint -> paint.setImageFilter(ImageFilter.makeDropShadow(0, 0, 6, 6, shadowColor))
                 : null;
+
+        // ---- info squircle 宽度预计算（blur 区域需要 logo+gap+info 的总范围）----
+        List<NitroInfoSegment> segments = nitroInfoSegments();
+        float infoX = x + logoWidth + NITRO_GAP;
+        float infoWidth = 6f;
+        boolean first = true;
+        for (NitroInfoSegment seg : segments) {
+            if (!first) infoWidth += separatorWidth + 2f;
+            infoWidth += (icon != null ? SkiaRenderer.getStringWidth(seg.iconChar(), icon) : 0f)
+                    + 4f + SkiaRenderer.getStringWidth(seg.text(), main);
+            first = false;
+        }
+        infoWidth += 2f;
+
+        // ---- backdrop blur（用户扩展：基类 Blur 开关 + Blur Radius 调节，
+        //      画在两个 squircle 背景之下，clip 到各自圆角区域）----
+        if (backdrop != null && fbW > 0 && fbH > 0 && alpha > 0.06f) {
+            canvas.save();
+            SkiaRenderer.clipSquircle(canvas, x, yTop, logoWidth, height, NITRO_LOGO_R, ClipMode.INTERSECT);
+            SkiaRenderer.clipSquircle(canvas, infoX, yTop, infoWidth, height, NITRO_INFO_R, ClipMode.INTERSECT);
+            BlurUtil.drawCapturedBackbuffer(canvas, backdrop, fbW, fbH, getBlurRadius(), alpha);
+            canvas.restore();
+        }
 
         // ---- logo squircle（Nitro: drawSquircle(startX, startY, logoWidth, height, 6, Theme.BG_COLOR)）----
         SkiaRenderer.drawSquircle(canvas, x, yTop, logoWidth, height, NITRO_LOGO_R, bg, shadowFilter);
@@ -441,19 +468,7 @@ public class WatermarkModule extends HUDModule {
             drawNitroFadeText(canvas, Eastern.version, textX, textBase, main, alpha);
         }
 
-        // ---- info squircle（Nitro: startX = logoWidth + 10）----
-        List<NitroInfoSegment> segments = nitroInfoSegments();
-        float infoX = x + logoWidth + NITRO_GAP;
-        float infoWidth = 6f;
-        boolean first = true;
-        for (NitroInfoSegment seg : segments) {
-            if (!first) infoWidth += separatorWidth + 2f;
-            infoWidth += (icon != null ? SkiaRenderer.getStringWidth(seg.iconChar(), icon) : 0f)
-                    + 4f + SkiaRenderer.getStringWidth(seg.text(), main);
-            first = false;
-        }
-        infoWidth += 2f;
-
+        // ---- info squircle（Nitro: startX = logoWidth + 10；宽度已在 blur 预计算段算出）----
         SkiaRenderer.drawSquircle(canvas, infoX, yTop, infoWidth, height, NITRO_INFO_R, bg, shadowFilter);
 
         // 垂直居中（Nitro: infoStartY = 8 + h/2 - halfHeight；iconStartY 同式按 icon 字体 halfHeight）。

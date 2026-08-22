@@ -130,8 +130,9 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
 
     public TargetHudModule() {
         super("TargetHUD", "Southside Target HUD with health, block rate and skin head.", 0.72f, 0.45f);
-        // Nitro 样式：设置项完全用 Nitro 的（Follow Target / Shadow / Nitro Style），隐藏基类通用设置
-        baseSettingsVisible = () -> !style.is("Nitro");
+        // Nitro 样式：设置项完全用 Nitro 的（Follow Target / Shadow / Nitro Style），隐藏基类通用设置；
+        // 例外：Nitro Modern 样式开放基类 Blur/Blur Radius（用户要求的 backdrop blur 开关与调节）
+        baseSettingsVisible = () -> !style.is("Nitro") || nitroStyle.is("Modern");
     }
 
     @Override
@@ -527,6 +528,16 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         final int fAw = atlasW, fAh = atlasH;
         final float fOutput = output;
         final float fPosX = posX, fPosYTop = posYTop;
+
+        // Nitro Modern backdrop blur（用户扩展：基类 Blur 开关 + Blur Radius 调节；
+        // capture 必须在 Skia 回调之外）
+        Surface nitroSurface = SkiaRenderer.getSurface();
+        Image backdrop = (nitroStyle.is("Modern") && isBlurEnabled() && nitroSurface != null)
+                ? BlurUtil.captureBackbuffer(nitroSurface.getWidth(), nitroSurface.getHeight()) : null;
+        final int fbW = nitroSurface != null ? nitroSurface.getWidth() : 0;
+        final int fbH = nitroSurface != null ? nitroSurface.getHeight() : 0;
+        final Image fBackdrop = backdrop;
+
         SkiaRenderer.render(canvas -> {
             canvas.save();
             canvas.scale(windowScale, windowScale);
@@ -537,16 +548,18 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
                 case "Basic" -> drawNitroBasic(canvas, player, fOutput, anims);
                 case "Rounded" -> drawNitroRounded(canvas, player, skin, fOutput, anims);
                 case "Rect" -> drawNitroRect(canvas, player, skin, fAtlas, fAw, fAh, fOutput, anims);
-                default -> drawNitroModern(canvas, player, skin, fOutput, anims);
+                default -> drawNitroModern(canvas, player, skin, fOutput, anims, fBackdrop, fbW, fbH);
             }
             canvas.restore();
         });
+
+        if (backdrop != null) backdrop.close();
     }
 
     // ========== Nitro Modern（ModernTargetHUD 1:1）==========
 
     private void drawNitroModern(Canvas canvas, AbstractClientPlayerEntity player, Image skin,
-                                 float output, NitroStyleAnims anims) {
+                                 float output, NitroStyleAnims anims, Image backdrop, int fbW, int fbH) {
         Font font = SkiaFontManager.getFont("nitro-misans", 16f * 0.5f);   // FontSet.MISANS 16
         if (font == null) return;
 
@@ -585,6 +598,14 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
                     canvas.drawCircle(r.x, r.y, radius, paint);
                 }
             }
+            canvas.restore();
+        }
+
+        // backdrop blur（用户扩展：基类 Blur 开关 + Blur Radius；画在 squircle 背景之下，clip 同款圆角）
+        if (backdrop != null && fbW > 0 && fbH > 0 && output > 0.06f) {
+            canvas.save();
+            SkiaRenderer.clipSquircle(canvas, 0f, 0f, width, height, 8f, ClipMode.INTERSECT);
+            BlurUtil.drawCapturedBackbuffer(canvas, backdrop, fbW, fbH, getBlurRadius(), output);
             canvas.restore();
         }
 
@@ -1435,7 +1456,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
                 case "Basic" -> drawNitroBasic(canvas, demo, 1f, anims);
                 case "Rounded" -> drawNitroRounded(canvas, demo, skin, 1f, anims);
                 case "Rect" -> drawNitroRect(canvas, demo, skin, fAtlas, fAw, fAh, 1f, anims);
-                default -> drawNitroModern(canvas, demo, skin, 1f, anims);
+                default -> drawNitroModern(canvas, demo, skin, 1f, anims, null, 0, 0);
             }
             canvas.restore();
             return true;
