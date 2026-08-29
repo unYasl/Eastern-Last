@@ -12,12 +12,6 @@ base {
 }
 
 repositories {
-
-
-
-
-
-
     maven { url = "https://pkgs.dev.azure.com/djtheredstoner/DevAuth/_packaging/public/maven/v1" }
 }
 
@@ -47,11 +41,6 @@ dependencies {
     include "org.lwjgl:lwjgl-nfd:${lwjglVersion}"
     runtimeOnly "org.lwjgl:lwjgl-nfd:${lwjglVersion}:natives-windows"
     include "org.lwjgl:lwjgl-nfd:${lwjglVersion}:natives-windows"
-
-
-
-
-
     compileOnly "org.apache.commons:commons-lang3:3.14.0"
     compileOnly "commons-codec:commons-codec:1.16.0"
     compileOnly "net.sf.jopt-simple:jopt-simple:5.0.4"

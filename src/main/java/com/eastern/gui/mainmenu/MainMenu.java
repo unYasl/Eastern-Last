@@ -11,9 +11,6 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
-import net.minecraft.client.gui.screen.option.OptionsScreen;
-import net.minecraft.client.gui.screen.world.SelectWorldScreen;
 import net.minecraft.text.Text;
 
 public class MainMenu extends Screen {
@@ -44,6 +41,8 @@ public class MainMenu extends Screen {
     @Override
     protected void init() {
         renderer.init();
+        // 预热共享背景：把读盘/模糊/预缩放成本移到主菜单加载阶段，切屏零卡顿
+        MenuBackground.shared().init();
         this.startTime = System.currentTimeMillis();
         this.lastTime = System.currentTimeMillis();
         this.isExiting = false;
@@ -69,9 +68,9 @@ public class MainMenu extends Screen {
         this.lastMouseY = mouseY;
 
         if (!isExiting) {
-            animProgress = Math.min(1.0f, (now - startTime) / 1000f);
+            animProgress = Math.min(1.0f, (now - startTime) / 650f);
         } else {
-            animProgress = Math.max(0.0f, 1.0f - (now - exitStartTime) / 1000f);
+            animProgress = Math.max(0.0f, 1.0f - (now - exitStartTime) / 240f);
             if (animProgress <= 0 && pendingScreen != null) {
                 this.client.setScreen(pendingScreen);
                 return;
@@ -135,10 +134,10 @@ public class MainMenu extends Screen {
             TitleRenderer.ButtonType clicked = renderer.getClickedButton(mx, my);
             if (clicked != null) {
                 switch (clicked) {
-                    case SINGLEPLAYER -> navigateTo(new SelectWorldScreen(this));
-                    case MULTIPLAYER -> navigateTo(new MultiplayerScreen(this));
+                    case SINGLEPLAYER -> navigateTo(new EasternWorldScreen());
+                    case MULTIPLAYER -> navigateTo(new EasternMultiplayerScreen());
                     case STORE -> navigateTo(new com.eastern.ui.store.EasternStoreScreen());
-                    case OPTIONS -> navigateTo(new OptionsScreen(this, this.client.options));
+                    case OPTIONS -> navigateTo(new EasternOptionsScreen());
                     case QUIT -> this.client.scheduleStop();
                 }
                 return true;
@@ -164,6 +163,8 @@ public class MainMenu extends Screen {
     public void removed() {
         if (!isExiting) {
             renderer.dispose();
+            // 真正离开菜单系（进游戏/进原版界面）才释放共享背景
+            MenuBackground.release();
         }
         super.removed();
     }

@@ -1,26 +1,30 @@
 package com.eastern.gui.mainmenu;
 
 import com.eastern.Eastern;
-import com.eastern.gui.mainmenu.background.BackgroundManager;
 import com.eastern.gui.startup.StartupOverlayManager;
+import com.eastern.ui.staraingui.StarainColors;
+import com.eastern.ui.staraingui.StarainFonts;
+import com.eastern.ui.staraingui.StarainIcon;
 import com.eastern.util.ColorUtils;
 import com.eastern.util.MathUtil;
 import com.eastern.util.ThemeColorUtil;
 import com.eastern.util.font.Icon;
 import com.eastern.util.font.SkiaFontManager;
-import com.eastern.util.skia.BlurUtil;
 import com.eastern.util.skia.SkiaRenderer;
-import com.eastern.util.video.VideoPlaybackUtil;
 import io.github.humbleui.skija.*;
 import io.github.humbleui.types.RRect;
 import io.github.humbleui.types.Rect;
 import net.minecraft.client.MinecraftClient;
 
+import java.awt.Color;
 import java.io.File;
+import java.io.InputStream;
 import java.nio.file.Files;
 
 import static com.eastern.util.UiMathUtil.easeOutCubic;
 
+// Starain 视觉语言的主菜单：居中 Logo + 玻璃按钮列
+// 背景走 MenuBackground.shared() 共享单例——返回主菜单不再重新读盘/模糊/预缩放（曾是返回卡顿的根因）
 public class TitleRenderer {
 
     public enum ButtonType {
@@ -41,201 +45,94 @@ public class TitleRenderer {
 
     private static final ButtonType[] BUTTON_TYPES = ButtonType.values();
 
-    private Image bgImage;
-    private Image blurredBgImage;
+    private final MenuBackground background = MenuBackground.shared();
+
     private Image avatarImage;
-    private Image videoFrameImage;
-    private boolean videoBackgroundActive = false;
-    private final VideoPlaybackUtil videoPlayer = new VideoPlaybackUtil();
-
-    private Image prescaledBg = null;
-    private Image prescaledBlur = null;
-    private int cachedFbW = -1;
-    private int cachedFbH = -1;
-
-    private static final float PARALLAX = 45f;
-    private static final float PAD = 30f;
-    private static final float BACKGROUND_ZOOM = 1.08f;
-    private static final float DYNAMIC_GLASS_BLUR_SIGMA = 20f;
+    private Image logoImage;
 
     private final Rect[] buttonRects = new Rect[BUTTON_TYPES.length];
     private final float[] hoverProgress = new float[BUTTON_TYPES.length];
     private Rect userCardRect;
     private Rect backgroundBtnRect;
     private float userCardHover = 0f;
+    private float bgBtnHover = 0f;
     private long lastFrameTime = System.currentTimeMillis();
 
     private Font titleFont;
-    private Font nameFont;
     private Font subtitleFont;
-    private Font iconFont;
-    private Font smallIconFont;
+    private Font logoFont;
     private Font labelFont;
+    private Font btnIconFont;
+    private Font chipNameFont;
+    private Font chipSubFont;
+    private Font smallIconFont;
     private Font avatarIconFont;
+    private float fontUi = -1f;
 
     private float[] btnIconWidths;
-    private float[] btnTotalWidths;
-    private float iconCapHeight;
+    private float[] btnLabelWidths;
+    private float btnIconCapHeight;
     private float labelCapHeight;
+
+    private float fbWCur = 0f, fbHCur = 0f;
 
     private final Paint fillPaint = new Paint();
     private final Paint strokePaint = new Paint();
+    private final Paint shadowPaint = new Paint();
 
-    private static final float DOCK_WIDTH = 1320f;
-    private static final float DOCK_HEIGHT = 100f;
-    private static final float DOCK_LEFT_MARGIN = 40f;
-    private static final float DOCK_FLOATING_Y = 60f;
-    private static final float USER_CARD_W = 320f;
-    private static final float USER_CARD_H = 96f;
-    private static final int DOCK_BG = 0x9908080A;
-    private static final int BTN_BASE = 0xE61A1A1C;
+    private static final int TEXT_PRIMARY = 0xFFE9F9FF;
+    private static final int TEXT_TERTIARY = 0x7DE9F9FF;
+    private static final int GLASS_BG = 0x960A0A12;
 
     private boolean bgLoaded;
 
     public void init() {
-        BackgroundManager.init();
+        background.init();
         if (!bgLoaded) {
-            reloadBackground();
             updateAvatar();
+            loadLogo();
             bgLoaded = true;
         }
 
         strokePaint.setMode(PaintMode.STROKE);
-        strokePaint.setStrokeWidth(2f);
+        strokePaint.setStrokeWidth(1.2f);
+        shadowPaint.setAntiAlias(true);
 
-        refreshFonts();
+        fontUi = -1f;
         lastFrameTime = System.currentTimeMillis();
     }
 
+    // 供背景选择 overlay 调用：换背景后重载
     public void reloadBackground() {
-        File bgFile = BackgroundManager.getCurrentBackground();
-        closeAll();
-
-        Eastern.logger.info("[TitleRenderer] reloadBackground: file={}, exists={}, isVideo={}",
-                bgFile.getAbsolutePath(), bgFile.exists(), VideoPlaybackUtil.isVideoFile(bgFile));
-
-        if (bgFile != null && bgFile.exists()) {
-            if (VideoPlaybackUtil.isVideoFile(bgFile)) {
-                videoFrameImage = VideoPlaybackUtil.loadVideoThumbnail(bgFile);
-                int[] fbSize = getCurrentFramebufferSize();
-                Eastern.logger.info("[TitleRenderer] Starting video playback: {}x{}", fbSize[0], fbSize[1]);
-                videoPlayer.play(bgFile, fbSize[0], fbSize[1]);
-                videoBackgroundActive = true;
-            } else {
-                try {
-                    byte[] data = Files.readAllBytes(bgFile.toPath());
-                    bgImage = Image.makeDeferredFromEncodedBytes(data);
-
-                    if (bgImage != null) {
-                        try (Surface surf = Surface.makeRaster(
-                                ImageInfo.makeN32Premul(bgImage.getWidth(), bgImage.getHeight()))) {
-                            Canvas c = surf.getCanvas();
-                            try (Paint p = new Paint();
-                                 ImageFilter blur = ImageFilter.makeBlur(45f, 45f, FilterTileMode.CLAMP)) {
-                                p.setImageFilter(blur);
-                                c.drawImage(bgImage, 0, 0, p);
-                            }
-                            blurredBgImage = surf.makeImageSnapshot();
-                        }
-                    }
-                } catch (Exception e) {
-                    Eastern.logger.error("Failed to process background", e);
-                }
-            }
-        }
-
-        cachedFbW = -1;
-        cachedFbH = -1;
+        background.reload();
     }
 
-    private void closeAll() {
-        if (bgImage != null) {
-            bgImage.close();
-            bgImage = null;
-        }
-        if (blurredBgImage != null) {
-            blurredBgImage.close();
-            blurredBgImage = null;
-        }
-        if (prescaledBg != null) {
-            prescaledBg.close();
-            prescaledBg = null;
-        }
-        if (prescaledBlur != null) {
-            prescaledBlur.close();
-            prescaledBlur = null;
-        }
-        if (videoFrameImage != null) {
-            videoFrameImage.close();
-            videoFrameImage = null;
-        }
-        videoPlayer.stop();
-        videoBackgroundActive = false;
-        videoFrameLogged = false;
-    }
+    private void refreshFonts(float ui) {
+        titleFont = fontOr(StarainFonts.getMedium(46f * ui), SkiaFontManager.getMedium(46f * ui));
+        subtitleFont = fontOr(StarainFonts.getRegular(15f * ui), SkiaFontManager.getRegular(15f * ui));
+        logoFont = fontOr(StarainFonts.getIcon(46f * ui), SkiaFontManager.getIcon(46f * ui));
+        labelFont = fontOr(StarainFonts.getMedium(17f * ui), SkiaFontManager.getMedium(17f * ui));
+        btnIconFont = fontOr(SkiaFontManager.getIcon(20f * ui), StarainFonts.getIcon(20f * ui));
+        chipNameFont = fontOr(StarainFonts.getMedium(16f * ui), SkiaFontManager.getMedium(16f * ui));
+        chipSubFont = fontOr(StarainFonts.getRegular(13f * ui), SkiaFontManager.getRegular(13f * ui));
+        smallIconFont = fontOr(SkiaFontManager.getIcon(24f * ui), StarainFonts.getIcon(24f * ui));
+        avatarIconFont = fontOr(SkiaFontManager.getIcon(30f * ui), StarainFonts.getIcon(30f * ui));
+        fontUi = ui;
 
-    private void rebuildScaledImages(float fbW, float fbH) {
-        if (prescaledBg != null) {
-            prescaledBg.close();
-            prescaledBg = null;
-        }
-        if (prescaledBlur != null) {
-            prescaledBlur.close();
-            prescaledBlur = null;
-        }
-
-        int targetW = (int) (fbW + PAD * 2);
-        int targetH = (int) (fbH + PAD * 2);
-
-        prescaledBg = prescale(bgImage, fbW, fbH, targetW, targetH);
-        prescaledBlur = prescale(blurredBgImage, fbW, fbH, targetW, targetH);
-
-        cachedFbW = (int) fbW;
-        cachedFbH = (int) fbH;
-    }
-
-    private Image prescale(Image src, float fbW, float fbH, int targetW, int targetH) {
-        if (src == null) return null;
-        try (Surface surf = Surface.makeRaster(ImageInfo.makeN32Premul(targetW, targetH))) {
-            Canvas c = surf.getCanvas();
-            float zoom = 1.08f;
-            float scale = Math.max(fbW / src.getWidth(), fbH / src.getHeight()) * zoom;
-            float sw = src.getWidth() * scale;
-            float sh = src.getHeight() * scale;
-            float ox = (targetW - sw) / 2f;
-            float oy = (targetH - sh) / 2f;
-            c.drawImageRect(src,
-                    Rect.makeWH(src.getWidth(), src.getHeight()),
-                    Rect.makeXYWH(ox, oy, sw, sh),
-                    SamplingMode.LINEAR, null, true);
-            return surf.makeImageSnapshot();
-        } catch (Exception e) {
-            Eastern.logger.error("Failed to prescale image", e);
-            return null;
-        }
-    }
-
-    private void refreshFonts() {
-        titleFont = SkiaFontManager.getMedium(76f);
-        nameFont = SkiaFontManager.getMedium(22f);
-        subtitleFont = SkiaFontManager.getRegular(14f);
-        iconFont = SkiaFontManager.getIcon(30f);
-        smallIconFont = SkiaFontManager.getIcon(24f);
-        labelFont = SkiaFontManager.getMedium(24f);
-        avatarIconFont = SkiaFontManager.getIcon(32f);
-
-        if (iconFont != null && labelFont != null) {
+        if (btnIconFont != null && labelFont != null) {
             btnIconWidths = new float[BUTTON_TYPES.length];
-            float[] btnLabelWidths = new float[BUTTON_TYPES.length];
-            btnTotalWidths = new float[BUTTON_TYPES.length];
+            btnLabelWidths = new float[BUTTON_TYPES.length];
             for (int i = 0; i < BUTTON_TYPES.length; i++) {
-                btnIconWidths[i] = iconFont.measureTextWidth(BUTTON_TYPES[i].icon);
+                btnIconWidths[i] = btnIconFont.measureTextWidth(BUTTON_TYPES[i].icon);
                 btnLabelWidths[i] = labelFont.measureTextWidth(BUTTON_TYPES[i].label);
-                btnTotalWidths[i] = btnIconWidths[i] + 12f + btnLabelWidths[i];
             }
-            iconCapHeight = iconFont.getMetrics().getCapHeight();
+            btnIconCapHeight = btnIconFont.getMetrics().getCapHeight();
             labelCapHeight = labelFont.getMetrics().getCapHeight();
         }
+    }
+
+    private static Font fontOr(Font primary, Font fallback) {
+        return primary != null ? primary : fallback;
     }
 
     public void updateAvatar() {
@@ -253,6 +150,17 @@ public class TitleRenderer {
         }
     }
 
+    private void loadLogo() {
+        try {
+            if (logoImage != null) logoImage.close();
+            try (InputStream is = TitleRenderer.class.getResourceAsStream("/assets/eastern/icon.png")) {
+                logoImage = is != null ? Image.makeDeferredFromEncodedBytes(is.readAllBytes()) : null;
+            }
+        } catch (Exception e) {
+            logoImage = null;
+        }
+    }
+
     private boolean firstDrawLogged;
 
     public void draw(Canvas canvas, float w, float h, float anim, double mouseX, double mouseY, float uiAlpha) {
@@ -261,245 +169,200 @@ public class TitleRenderer {
         lastFrameTime = now;
 
         if (!firstDrawLogged) {
-            Eastern.logger.info("[TitleRenderer] draw() first frame: videoActive={}, videoFrameImage={}, prescaledBg={}",
-                    videoBackgroundActive, videoFrameImage != null, prescaledBg != null);
+            Eastern.logger.info("[TitleRenderer] draw() first frame: sharedBackground videoActive={}",
+                    background.isVideoBackgroundActive());
             firstDrawLogged = true;
         }
 
         canvas.clear(0xFF000000);
 
-        if (videoBackgroundActive) {
-            updateVideoFrame((int) w, (int) h);
-        } else if ((int) w != cachedFbW || (int) h != cachedFbH) {
-            rebuildScaledImages(w, h);
-        }
+        fbWCur = w;
+        fbHCur = h;
 
-        float dx, dy;
-        if (videoBackgroundActive) {
+        // 共享背景（0.714 × 内部 0.35 ≈ 0.25，与主菜单原暗化强度一致）
+        background.draw(canvas, w, h, mouseX, mouseY, 0.714f * anim);
 
-            dx = 0f;
-            dy = 0f;
-        } else {
-            dx = (float) -((mouseX / w - 0.5) * PARALLAX);
-            dy = (float) -((mouseY / h - 0.5) * PARALLAX);
-        }
-
-        if (videoBackgroundActive && videoFrameImage != null) {
-            drawScaledBackground(canvas, videoFrameImage, w, h, dx, dy);
-            fillPaint.setColor(ColorUtils.applyAlpha(0xFF000000, 0.15f * anim));
-            canvas.drawRect(Rect.makeWH(w, h), fillPaint);
-        } else if (prescaledBg != null) {
-            canvas.drawImage(prescaledBg, -PAD + dx, -PAD + dy);
-
-            float blurAlpha = 1f - uiAlpha;
-            if (blurAlpha > 0.01f && prescaledBlur != null) {
-                try (Paint p = new Paint()) {
-                    p.setAlphaf(blurAlpha);
-                    canvas.drawImage(prescaledBlur, -PAD + dx, -PAD + dy, p);
-                }
-            }
-
-            fillPaint.setColor(ColorUtils.applyAlpha(0xFF000000, 0.15f * anim));
-            canvas.drawRect(Rect.makeWH(w, h), fillPaint);
-        } else {
-            canvas.clear(0xFF0A0A0C);
+        // 背景选择 overlay 打开时叠加全屏模糊
+        float blurAlpha = 1f - uiAlpha;
+        if (blurAlpha > 0.01f) {
+            background.drawBackdropBlurLayer(canvas, blurAlpha, background.getDx(), background.getDy(), w, h);
         }
 
         if (uiAlpha <= 0.01f) return;
 
+        float ui = Math.max(0.65f, Math.min(1.8f, h / 1080f));
+        if (fontUi < 0f || Math.abs(ui - fontUi) > 0.02f) {
+            refreshFonts(ui);
+        }
+
         float combinedAnim = anim * uiAlpha;
+        float ease = easeOutCubic(anim);
+        boolean hoverable = anim > 0.9f && uiAlpha > 0.9f;
 
-        float eased = easeOutCubic(anim);
-        float dockY = MathUtil.lerp(eased, h + 50f, h - DOCK_HEIGHT - DOCK_FLOATING_Y) + (1f - uiAlpha) * 100f;
-        float dockX = DOCK_LEFT_MARGIN;
+        // ===== 居中主区块：Logo + 标题 + 按钮列 =====
+        float btnW = 280f * ui;
+        float btnH = 48f * ui;
+        float btnSp = 10f * ui;
+        float quitExtraGap = 14f * ui;
+        float buttonsH = BUTTON_TYPES.length * btnH
+                + (BUTTON_TYPES.length - 1) * btnSp + quitExtraGap;
+        float logoBlockH = 172f * ui;
+        float gapLogoButtons = 42f * ui;
+        float totalH = logoBlockH + gapLogoButtons + buttonsH;
+        float topY = (h - totalH) * 0.44f;
+        float enterY = (1f - ease) * 60f * ui;
+        float cx = w / 2f;
 
-        float cardX = DOCK_LEFT_MARGIN - (1f - uiAlpha) * 300f;
+        drawLogoBlock(canvas, cx, topY + enterY, ui, combinedAnim);
 
-        drawUserCard(canvas, cardX, MathUtil.lerp(eased, -150f, 40f),
-                combinedAnim, delta, dx, dy, mouseX, mouseY, w, h);
+        float by = topY + logoBlockH + gapLogoButtons + enterY;
+        for (int i = 0; i < BUTTON_TYPES.length; i++) {
+            float stagger = Math.max(0f, Math.min(1f, (anim - 0.08f - i * 0.07f) / 0.45f));
+            float sEase = easeOutCubic(stagger);
+            float y = by + i * (btnH + btnSp) + (i == BUTTON_TYPES.length - 1 ? quitExtraGap : 0f)
+                    + (1f - sEase) * 34f * ui;
+            float bAlpha = combinedAnim * sEase;
 
-        if (titleFont != null) {
-            SkiaRenderer.drawString(canvas, "EASTERN", DOCK_LEFT_MARGIN + 12f, dockY - 45f,
-                    titleFont, ColorUtils.applyAlpha(0xFFFFFFFF, combinedAnim));
+            Rect rect = Rect.makeXYWH(cx - btnW / 2f, y, btnW, btnH);
+            buttonRects[i] = rect;
+
+            boolean hov = hoverable && rect.contains((float) mouseX, (float) mouseY);
+            hoverProgress[i] = MathUtil.lerp(delta * 15f, hoverProgress[i], hov ? 1f : 0f);
+
+            drawMenuButton(canvas, i, rect, hoverProgress[i], bAlpha);
         }
 
-        drawGlassRect(canvas, dockX, dockY, DOCK_WIDTH, DOCK_HEIGHT, 24f, DOCK_BG, dx, dy, uiAlpha, w, h);
-        drawDockButtons(canvas, dockX, dockY, DOCK_WIDTH, DOCK_HEIGHT, combinedAnim, delta, mouseX, mouseY);
+        // ===== 左下角用户卡片 =====
+        float chipW = 264f * ui;
+        float chipH = 64f * ui;
+        float chipX = 36f * ui - (1f - ease) * 120f * ui;
+        float chipY = h - chipH - 36f * ui;
+        drawUserCard(canvas, chipX, chipY, chipW, chipH, ui, combinedAnim, delta, mouseX, mouseY);
 
-        float size = 52f;
-        float btnX = w - size - 40f;
-        float btnY = 40f;
-        backgroundBtnRect = Rect.makeXYWH(btnX, btnY, size, size);
-        boolean hover = backgroundBtnRect.contains((float) mouseX, (float) mouseY);
+        // ===== 右上角背景选择按钮 =====
+        float ibSize = 48f * ui;
+        float ibX = w - ibSize - 36f * ui + (1f - ease) * 120f * ui;
+        float ibY = 36f * ui;
+        backgroundBtnRect = Rect.makeXYWH(ibX, ibY, ibSize, ibSize);
+        boolean ibHover = hoverable && backgroundBtnRect.contains((float) mouseX, (float) mouseY);
+        bgBtnHover = MathUtil.lerp(delta * 12f, bgBtnHover, ibHover ? 1f : 0f);
+        drawIconButton(canvas, ibX, ibY, ibSize, Icon.PALETTE, combinedAnim, bgBtnHover);
 
-        drawCircularIconBtn(canvas, btnX, btnY, size, Icon.PALETTE, combinedAnim, hover, DOCK_BG, dx, dy, w, h);
+        // ===== 右下角版权文字 =====
+        if (subtitleFont != null) {
+            String footer = "Eastern Client · Beta";
+            float fw = subtitleFont.measureTextWidth(footer);
+            SkiaRenderer.drawString(canvas, footer, w - 36f * ui - fw, h - 30f * ui,
+                    subtitleFont, ColorUtils.applyAlpha(TEXT_TERTIARY, combinedAnim));
+        }
     }
 
-    private boolean videoFrameLogged;
+    private void drawLogoBlock(Canvas canvas, float cx, float y, float ui, float alpha) {
+        if (titleFont == null) return;
 
-    private void updateVideoFrame(int fbW, int fbH) {
-        videoPlayer.ensureDecodeSize(fbW, fbH);
-        VideoPlaybackUtil.RawFrame rawFrame = videoPlayer.pollLatestFrame();
-        if (rawFrame == null) {
-            if (!videoFrameLogged) {
-                Eastern.logger.info("[TitleRenderer] updateVideoFrame: waiting for first frame...");
-                videoFrameLogged = true;
-            }
-            return;
-        }
-        if (!videoFrameLogged) {
-            Eastern.logger.info("[TitleRenderer] updateVideoFrame: got first frame {}x{}", rawFrame.width(), rawFrame.height());
-            videoFrameLogged = true;
-        }
+        // 客户端 icon：accent 呼吸渐变光晕 + icon.png
+        float logoSize = 96f * ui;
+        float logoX = cx - logoSize / 2f;
+        float logoY = y;
 
-        Image nextFrame = VideoPlaybackUtil.toSkiaImage(rawFrame);
-        if (nextFrame == null) return;
+        Color grad = StarainColors.interpolateColorsBackAndForth(20, 1,
+                new Color(getAccentColor(), true), Color.WHITE, false);
+        shadowPaint.reset();
+        shadowPaint.setAntiAlias(true);
+        shadowPaint.setColor(ColorUtils.applyAlpha(grad.getRGB(), Math.min(1f, alpha * 0.55f)));
+        shadowPaint.setMaskFilter(MaskFilter.makeBlur(FilterBlurMode.NORMAL, 14f));
+        canvas.drawCircle(cx, logoY + logoSize / 2f, logoSize * 0.42f, shadowPaint);
+        shadowPaint.setMaskFilter(null);
 
-        if (videoFrameImage != null) {
-            videoFrameImage.close();
-        }
-        videoFrameImage = nextFrame;
-    }
-
-    private void drawScaledBackground(Canvas canvas, Image image, float fbW, float fbH, float dx, float dy) {
-        if (image == null) return;
-
-        Rect dst = computeScaledBackgroundDestination(image, fbW, fbH, dx, dy);
-        if (dst == null) return;
-
-        canvas.drawImageRect(
-                image,
-                Rect.makeWH(image.getWidth(), image.getHeight()),
-                dst,
-                SamplingMode.LINEAR,
-                null,
-                true
-        );
-    }
-
-    private Rect computeScaledBackgroundDestination(Image image, float fbW, float fbH, float dx, float dy) {
-        if (image == null || image.getWidth() <= 0 || image.getHeight() <= 0) {
-            return null;
-        }
-
-        float targetW = fbW + PAD * 2f;
-        float targetH = fbH + PAD * 2f;
-
-        float scale = Math.max(fbW / image.getWidth(), fbH / image.getHeight()) * BACKGROUND_ZOOM;
-        float sw = image.getWidth() * scale;
-        float sh = image.getHeight() * scale;
-        float ox = (targetW - sw) / 2f;
-        float oy = (targetH - sh) / 2f;
-        return Rect.makeXYWH(-PAD + ox + dx, -PAD + oy + dy, sw, sh);
-    }
-
-    public void drawOverlayBackdropBlur(Canvas canvas, float x, float y, float w, float h, float radius,
-                                        float alpha, double mouseX, double mouseY, float fbW, float fbH) {
-        if (canvas == null || alpha <= 0.01f || w <= 0f || h <= 0f || fbW <= 0f || fbH <= 0f) {
-            return;
-        }
-
-        float dx = (float) -((mouseX / fbW - 0.5) * PARALLAX);
-        float dy = (float) -((mouseY / fbH - 0.5) * PARALLAX);
-
-        canvas.save();
-        canvas.clipRRect(RRect.makeXYWH(x, y, w, h, radius), true);
-        drawBackdropBlurLayer(canvas, alpha, dx, dy, fbW, fbH);
-        canvas.restore();
-    }
-
-    public boolean isVideoBackgroundActive() {
-        return videoBackgroundActive;
-    }
-
-    private void drawBackdropBlurLayer(Canvas canvas, float alpha, float dx, float dy, float fbW, float fbH) {
-        if (alpha <= 0.01f) {
-            return;
-        }
-
-        if (videoBackgroundActive && videoFrameImage != null) {
-            Rect dst = computeScaledBackgroundDestination(videoFrameImage, fbW, fbH, dx, dy);
-            if (dst == null) {
-                return;
-            }
-            Rect src = Rect.makeWH(videoFrameImage.getWidth(), videoFrameImage.getHeight());
-            BlurUtil.drawBlurredImage(canvas, videoFrameImage, src, dst, DYNAMIC_GLASS_BLUR_SIGMA, alpha);
-            return;
-        }
-
-        if (prescaledBlur != null) {
+        if (logoImage != null) {
             try (Paint p = new Paint()) {
                 p.setAlphaf(alpha);
-                canvas.drawImage(prescaledBlur, -PAD + dx, -PAD + dy, p);
+                canvas.drawImageRect(logoImage,
+                        Rect.makeWH(logoImage.getWidth(), logoImage.getHeight()),
+                        Rect.makeXYWH(logoX, logoY, logoSize, logoSize),
+                        SamplingMode.LINEAR, p, true);
             }
+        } else if (logoFont != null) {
+            // icon.png 加载失败时回退到字体图标
+            float logoW = logoFont.measureTextWidth(StarainIcon.LOGO);
+            float logoBaseline = logoY + (logoSize + logoFont.getMetrics().getCapHeight()) / 2f;
+            SkiaRenderer.drawString(canvas, StarainIcon.LOGO, cx - logoW / 2f, logoBaseline, logoFont,
+                    ColorUtils.applyAlpha(0xFFFFFFFF, alpha));
         }
+
+        // 标题
+        float titleW = titleFont.measureTextWidth("EASTERN");
+        float titleBaseline = y + logoSize + 26f * ui + titleFont.getMetrics().getCapHeight();
+        SkiaRenderer.drawString(canvas, "EASTERN", cx - titleW / 2f, titleBaseline, titleFont,
+                ColorUtils.applyAlpha(TEXT_PRIMARY, alpha));
     }
 
-    private int[] getCurrentFramebufferSize() {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client != null && client.getWindow() != null) {
-            return new int[]{
-                    Math.max(1, client.getWindow().getFramebufferWidth()),
-                    Math.max(1, client.getWindow().getFramebufferHeight())
-            };
-        }
-        return new int[]{1280, 720};
-    }
+    private void drawMenuButton(Canvas canvas, int index, Rect rect, float hoverP, float alpha) {
+        if (alpha <= 0.01f || btnIconFont == null || labelFont == null) return;
 
-    public void drawCircularIconBtn(Canvas canvas, float x, float y, float size, String icon,
-                                    float alpha, boolean hover, int baseColor, float bgDx, float bgDy, float fbW, float fbH) {
-        if (alpha <= 0.01f) return;
+        ButtonType type = BUTTON_TYPES[index];
+        int accent = getAccentColor();
+        float x = rect.getLeft(), y = rect.getTop();
+        float bw = rect.getWidth(), bh = rect.getHeight();
+        float radius = 10f;
 
-        float r = size / 2f;
-
+        // 阴影（Starain 手法：裁掉内部，外圈模糊）
+        RRect rr = RRect.makeXYWH(x, y, bw, bh, radius);
+        shadowPaint.reset();
+        shadowPaint.setAntiAlias(true);
+        shadowPaint.setColor(ColorUtils.applyAlpha(0xB4000000, alpha));
+        shadowPaint.setMaskFilter(MaskFilter.makeBlur(FilterBlurMode.NORMAL, 2.5f));
         canvas.save();
-        RRect circle = RRect.makeXYWH(x, y, size, size, r);
-        canvas.clipRRect(circle, true);
-
-        drawBackdropBlurLayer(canvas, alpha, bgDx, bgDy, fbW, fbH);
-
-        int bgCol = baseColor;
-        if (hover) {
-            bgCol = ColorUtils.applyAlpha(0xFF444444, 0.6f);
-        }
-        fillPaint.setColor(ColorUtils.applyAlpha(bgCol, alpha));
-        canvas.drawRect(Rect.makeXYWH(x, y, size, size), fillPaint);
-
+        canvas.clipRRect(rr, ClipMode.DIFFERENCE, true);
+        canvas.drawRRect(rr, shadowPaint);
         canvas.restore();
+        shadowPaint.setMaskFilter(null);
 
-        if (iconFont != null) {
-            int iconCol = ColorUtils.applyAlpha(hover ? getAccentColor() : 0xFFFFFFFF, alpha);
-            float textY = y + size / 2f;
-            Font drawFont = smallIconFont != null ? smallIconFont : SkiaFontManager.getIcon(24f);
-            SkiaRenderer.drawCenteredString(canvas, icon, x + size / 2f, textY, drawFont, iconCol);
-        }
-    }
-
-    private void drawGlassRect(Canvas canvas, float x, float y, float w, float h, float r, int color,
-                               float dx, float dy, float alpha, float fbW, float fbH) {
+        // 玻璃底：深色 → hover 混入 accent
+        int bg = ColorUtils.interpolate(GLASS_BG, ColorUtils.applyAlpha(accent, 0.16f), hoverP);
         canvas.save();
-        RRect rr = RRect.makeXYWH(x, y, w, h, r);
         canvas.clipRRect(rr, true);
-        drawBackdropBlurLayer(canvas, alpha, dx, dy, fbW, fbH);
-        fillPaint.setColor(ColorUtils.applyAlpha(color, alpha));
+        fillPaint.setColor(ColorUtils.applyAlpha(bg, alpha));
         canvas.drawRRect(rr, fillPaint);
         canvas.restore();
-    }
 
-    private void drawUserCard(Canvas canvas, float x, float y, float anim, float delta, float dx, float dy, double mx, double my, float fbW, float fbH) {
-        userCardRect = Rect.makeXYWH(x, y, USER_CARD_W, USER_CARD_H);
-        boolean hovered = userCardRect.contains((float) mx, (float) my);
-        userCardHover = MathUtil.lerp(delta * 12f, userCardHover, hovered ? 1f : 0f);
-
-        drawGlassRect(canvas, x, y, USER_CARD_W, USER_CARD_H, 22f, DOCK_BG, dx, dy, 1f, fbW, fbH);
-
-        if (userCardHover > 0.01f) {
-            strokePaint.setColor(ColorUtils.applyAlpha(getAccentColor(), userCardHover * 0.7f * anim));
-            canvas.drawRRect(RRect.makeXYWH(x, y, USER_CARD_W, USER_CARD_H, 22f), strokePaint);
+        // hover accent 描边
+        if (hoverP > 0.01f) {
+            strokePaint.setColor(ColorUtils.applyAlpha(accent, Math.min(1f, 0.6f * hoverP * alpha)));
+            strokePaint.setStrokeWidth(1.2f);
+            canvas.drawRRect(RRect.makeXYWH(x + 0.6f, y + 0.6f, bw - 1.2f, bh - 1.2f, radius - 0.6f), strokePaint);
         }
 
-        float avSize = 64f;
-        float avX = x + 16f, avY = y + (USER_CARD_H - avSize) / 2f;
+        // icon + label，垂直居中用 capHeight 公式，hover 时 icon 微滑 + 染色
+        float iconX = x + 20f + 3f * hoverP;
+        float cy = y + bh / 2f;
+        int iconColor = ColorUtils.interpolate(0xFFE9F9FF, accent, hoverP);
+        SkiaRenderer.drawString(canvas, type.icon, iconX, cy + btnIconCapHeight / 2f, btnIconFont,
+                ColorUtils.applyAlpha(iconColor, alpha));
+
+        float labelX = iconX + btnIconWidths[index] + 14f;
+        SkiaRenderer.drawString(canvas, type.label, labelX, cy + labelCapHeight / 2f, labelFont,
+                ColorUtils.applyAlpha(TEXT_PRIMARY, alpha));
+    }
+
+    private void drawUserCard(Canvas canvas, float x, float y, float cw, float ch, float ui,
+                              float anim, float delta, double mx, double my) {
+        userCardRect = Rect.makeXYWH(x, y, cw, ch);
+        boolean hovered = userCardRect.contains((float) mx, (float) my);
+        userCardHover = MathUtil.lerp(delta * 12f, userCardHover, hovered ? 1f : 0f);
+        float p = userCardHover;
+
+        drawGlassRect(canvas, x, y, cw, ch, 16f, GLASS_BG, anim);
+
+        if (p > 0.01f) {
+            strokePaint.setColor(ColorUtils.applyAlpha(getAccentColor(), Math.min(1f, 0.55f * p * anim)));
+            strokePaint.setStrokeWidth(1.2f);
+            canvas.drawRRect(RRect.makeXYWH(x + 0.6f, y + 0.6f, cw - 1.2f, ch - 1.2f, 15.4f), strokePaint);
+        }
+
+        float avSize = 42f * ui;
+        float avX = x + 12f * ui;
+        float avY = y + (ch - avSize) / 2f;
         canvas.save();
         canvas.clipRRect(RRect.makeXYWH(avX, avY, avSize, avSize, avSize / 2f), true);
         if (avatarImage != null) {
@@ -511,60 +374,73 @@ public class TitleRenderer {
                         SamplingMode.LINEAR, paint, true);
             }
         } else {
-            SkiaRenderer.drawRect(canvas, avX, avY, avSize, avSize, ColorUtils.applyAlpha(0xFF334155, anim));
-            if (avatarIconFont != null)
-                SkiaRenderer.drawCenteredString(canvas, Icon.PERSON,
-                        avX + avSize / 2, avY + avSize / 2 + 10f, avatarIconFont, ColorUtils.applyAlpha(0xFFFFFFFF, anim));
+            SkiaRenderer.drawRect(canvas, avX, avY, avSize, avSize, ColorUtils.applyAlpha(0xFF26304A, anim));
+            if (avatarIconFont != null) {
+                SkiaRenderer.drawCenteredString(canvas, StarainIcon.PERSON,
+                        avX + avSize / 2f, avY + avSize / 2f, avatarIconFont,
+                        ColorUtils.applyAlpha(0xFFFFFFFF, anim));
+            }
         }
         canvas.restore();
 
-        if (nameFont != null && subtitleFont != null) {
-            float tX = avX + avSize + 16f, cy = y + USER_CARD_H / 2f;
+        if (chipNameFont != null && chipSubFont != null) {
+            float tX = avX + avSize + 14f * ui;
+            float cy = y + ch / 2f;
             SkiaRenderer.drawString(canvas, StartupOverlayManager.getUserName(),
-                    tX, cy - 2f, nameFont, ColorUtils.applyAlpha(0xFFFFFFFF, anim));
+                    tX, cy - 4f, chipNameFont, ColorUtils.applyAlpha(TEXT_PRIMARY, anim));
             String label = hovered ? "Click to Logout" : "Welcome back";
-            SkiaRenderer.drawString(canvas, label, tX, cy + 22f, subtitleFont,
-                    ColorUtils.applyAlpha(hovered ? getAccentColor() : 0xFF94A3B8, anim));
+            SkiaRenderer.drawString(canvas, label, tX, cy + 16f * ui, chipSubFont,
+                    ColorUtils.applyAlpha(hovered ? getAccentColor() : TEXT_TERTIARY, anim));
         }
     }
 
-    private void drawDockButtons(Canvas canvas, float dx, float dy, float dw, float dh,
-                                 float anim, float delta, double mx, double my) {
-        if (iconFont == null || labelFont == null || btnTotalWidths == null) return;
+    private void drawIconButton(Canvas canvas, float x, float y, float size, String icon,
+                                float alpha, float hoverP) {
+        if (alpha <= 0.01f) return;
 
-        float px = 15f, sp = 15f;
-        float bw = (dw - (px * 2) - (sp * (BUTTON_TYPES.length - 1))) / BUTTON_TYPES.length;
-        float bh = dh - (px * 2);
-        int accent = getAccentColor();
-        float curX = dx + px;
+        float r = size / 2f;
+        RRect circle = RRect.makeXYWH(x, y, size, size, r);
 
-        for (int i = 0; i < BUTTON_TYPES.length; i++) {
-            ButtonType type = BUTTON_TYPES[i];
-            Rect rect = Rect.makeXYWH(curX, dy + px, bw, bh);
-            buttonRects[i] = rect;
+        canvas.save();
+        canvas.clipRRect(circle, true);
+        fillPaint.setColor(ColorUtils.applyAlpha(GLASS_BG, alpha));
+        canvas.drawRRect(circle, fillPaint);
+        canvas.restore();
 
-            boolean hov = rect.contains((float) mx, (float) my) && anim > 0.9f;
-            hoverProgress[i] = MathUtil.lerp(delta * 15f, hoverProgress[i], hov ? 1f : 0f);
-            float p = hoverProgress[i];
-
-            int bgColor = ColorUtils.interpolate(BTN_BASE, ColorUtils.applyAlpha(accent, 0.15f), p);
-            SkiaRenderer.drawRRect(canvas, rect.getLeft(), rect.getTop(),
-                    rect.getWidth(), rect.getHeight(), 16f,
-                    ColorUtils.applyAlpha(bgColor, anim));
-
-            float tw = btnTotalWidths[i];
-            float cx = rect.getLeft() + (rect.getWidth() - tw) / 2f;
-            float iy = rect.getTop() + (rect.getHeight() + iconCapHeight) / 2f;
-            float ly = rect.getTop() + (rect.getHeight() + labelCapHeight) / 2f;
-            int color = ColorUtils.interpolate(0xFFFFFFFF, accent, p);
-
-            SkiaRenderer.drawString(canvas, type.icon,
-                    cx, iy, iconFont, ColorUtils.applyAlpha(color, anim));
-            SkiaRenderer.drawString(canvas, type.label,
-                    cx + btnIconWidths[i] + 12f, ly, labelFont, ColorUtils.applyAlpha(color, anim));
-
-            curX += bw + sp;
+        if (hoverP > 0.01f) {
+            strokePaint.setColor(ColorUtils.applyAlpha(getAccentColor(), Math.min(1f, 0.6f * hoverP * alpha)));
+            strokePaint.setStrokeWidth(1.2f);
+            canvas.drawRRect(RRect.makeXYWH(x + 0.6f, y + 0.6f, size - 1.2f, size - 1.2f, r - 0.6f), strokePaint);
         }
+
+        if (smallIconFont != null) {
+            int iconCol = ColorUtils.interpolate(0xFFE9F9FF, getAccentColor(), hoverP);
+            SkiaRenderer.drawCenteredString(canvas, icon, x + size / 2f, y + size / 2f, smallIconFont,
+                    ColorUtils.applyAlpha(iconCol, alpha));
+        }
+    }
+
+    // 供背景选择 overlay 调用：圆角区域内画背景模糊
+    public void drawOverlayBackdropBlur(Canvas canvas, float x, float y, float w, float h, float radius,
+                                        float alpha, double mouseX, double mouseY, float fbW, float fbH) {
+        if (canvas == null || alpha <= 0.01f || w <= 0f || h <= 0f || fbW <= 0f || fbH <= 0f) {
+            return;
+        }
+        background.drawBackdropBlurClipped(canvas, x, y, w, h, radius, alpha, mouseX, mouseY, fbW, fbH);
+    }
+
+    public boolean isVideoBackgroundActive() {
+        return background.isVideoBackgroundActive();
+    }
+
+    private void drawGlassRect(Canvas canvas, float x, float y, float w, float h, float r, int color, float alpha) {
+        canvas.save();
+        RRect rr = RRect.makeXYWH(x, y, w, h, r);
+        canvas.clipRRect(rr, true);
+        background.drawBackdropBlurLayer(canvas, alpha * 0.5f, background.getDx(), background.getDy(), fbWCur, fbHCur);
+        fillPaint.setColor(ColorUtils.applyAlpha(color, alpha));
+        canvas.drawRRect(rr, fillPaint);
+        canvas.restore();
     }
 
     private int getAccentColor() {
@@ -572,16 +448,17 @@ public class TitleRenderer {
     }
 
     public void dispose() {
-        closeAll();
-        videoPlayer.close();
+        // 共享背景不在此释放（由 MainMenu.removed 统一 release）
         if (avatarImage != null) {
             avatarImage.close();
             avatarImage = null;
         }
+        if (logoImage != null) {
+            logoImage.close();
+            logoImage = null;
+        }
         bgLoaded = false;
         firstDrawLogged = false;
-        cachedFbW = -1;
-        cachedFbH = -1;
     }
 
     public ButtonType getClickedButton(double mx, double my) {

@@ -155,6 +155,18 @@ public class Eastern implements IMinecraft, ClientModInitializer {
             SkiaRenderer.render(screen::renderSkia);
         }
 
+        if (client.currentScreen instanceof com.eastern.gui.mainmenu.EasternWorldScreen screen) {
+            SkiaRenderer.render(screen::renderSkia);
+        }
+
+        if (client.currentScreen instanceof com.eastern.gui.mainmenu.EasternMultiplayerScreen screen) {
+            SkiaRenderer.render(screen::renderSkia);
+        }
+
+        if (client.currentScreen instanceof com.eastern.gui.mainmenu.EasternOptionsScreen screen) {
+            SkiaRenderer.render(screen::renderSkia);
+        }
+
         if (client.currentScreen instanceof com.eastern.ui.store.EasternStoreScreen screen) {
             SkiaRenderer.render(screen::renderSkia);
         }

@@ -29,8 +29,8 @@ public final class StartupOverlayManager {
         SPINNER, SPINNER_FADE, WELCOME, WELCOME_TO_LOGIN, LOGIN, LOGIN_TO_AVATAR, AVATAR_SETUP, INITIALIZING, DONE
     }
 
-    private static final long SPINNER_FADE_DURATION_MS = 760L;
-    private static final long WELCOME_DURATION_MS = 2600L;
+    private static final long SPINNER_FADE_DURATION_MS = 500L;
+    private static final long WELCOME_DURATION_MS = 1400L;
     private static final long LOGIN_TRANSITION_DURATION_MS = 1600L;
     private static final long SWITCH_ANIMATION_DURATION_MS = 600L;
 
@@ -256,9 +256,11 @@ public final class StartupOverlayManager {
         Font font = SkiaFontManager.getMedium(32f);
         if (font != null)
             SkiaRenderer.drawCenteredString(canvas, "Initializing resources...", cx, cy + 80f, font, 0xFFFFFFFF);
-        if (++initializingFrames > 30 && reloadFuture == null)
+        // 进入 INITIALIZING 当帧立刻发起资源重载，与 spinner 展示并行
+        if (reloadFuture == null)
             reloadFuture = MinecraftClient.getInstance().reloadResources();
-        if (reloadFuture != null && reloadFuture.isDone()) finish();
+        // 保留最少 30 帧 spinner 展示，避免闪屏；资源就绪后进入主菜单
+        if (++initializingFrames > 30 && reloadFuture != null && reloadFuture.isDone()) finish();
     }
 
     public static boolean handleMouseClick(double mx, double my, int button, int action) {

@@ -39,6 +39,20 @@ public abstract class MixinInGameHud implements IMinecraft {
     }
 
 
+    // ThunderHack 风格 Hotbar：模块启用时取消原版 hotbar 渲染
+    @Inject(method = "renderHotbar(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/client/render/RenderTickCounter;)V",
+            at = @At("HEAD"), cancellable = true)
+    private void onRenderHotbar(DrawContext context, RenderTickCounter tickCounter, CallbackInfo ci) {
+        try {
+            com.eastern.module.impl.hud.HotbarModule module =
+                    instance.getModuleManager().getModule(com.eastern.module.impl.hud.HotbarModule.class);
+            if (module != null && module.isEnabled()) {
+                ci.cancel();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     @Inject(method = "renderScoreboardSidebar(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/scoreboard/ScoreboardObjective;)V",
             at = @At("HEAD"), cancellable = true)
     private void onRenderScoreboardSidebar(DrawContext context,

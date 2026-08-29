@@ -32,4 +32,16 @@ public class Icon {
     public static final String NAVEN_RUNNING = "\ue902";
     public static final String NAVEN_EYE = "\ue901";
     public static final String NAVEN_OTHER = "\ue900";
+
+    public static final String PLAY_ARROW = "\ue037";
+    public static final String ARROW_BACK = "\ue5c4";
+    public static final String DNS = "\ue875";
+    public static final String VIDEO_SETTINGS = "\ue63b";
+    public static final String KEYBOARD = "\ue312";
+    public static final String VOLUME_UP = "\ue050";
+    public static final String CHAT = "\ue0b7";
+    public static final String ACCESSIBILITY = "\ue84e";
+    public static final String STYLE = "\ue41d";
+    public static final String AUTO_AWESOME = "\ue65f";
+    public static final String LANGUAGE = "\ue894";
 }

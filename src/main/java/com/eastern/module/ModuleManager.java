@@ -10,6 +10,8 @@ import com.eastern.module.impl.combat.Velocity;
 import com.eastern.module.impl.exploits.Regen;
 
 import com.eastern.module.impl.hud.ArrayListModule;
+import com.eastern.module.impl.hud.HotbarModule;
+import com.eastern.module.impl.hud.KeyBindsModule;
 import com.eastern.module.impl.hud.KeystrokesModule;
 import com.eastern.module.impl.hud.MusicHudModule;
 import com.eastern.module.impl.hud.OpalDynamicIslandModule;
@@ -60,6 +62,8 @@ public class ModuleManager implements IMinecraft {
                 new UHCPlayerListModule(),
                 new KeystrokesModule(),
                 new OpalDynamicIslandModule(),
+                new HotbarModule(),
+                new KeyBindsModule(),
 
                 new WorldTweaks(),
                 new AntiBot(),

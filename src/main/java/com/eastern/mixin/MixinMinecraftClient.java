@@ -85,6 +85,20 @@ public abstract class MixinMinecraftClient implements IMinecraft {
             MinecraftClient client = (MinecraftClient) (Object) this;
             client.setScreen(new MainMenu());
             ci.cancel();
+            return;
+        }
+
+        // 原版世界/多人选择界面（退世界回来的路径等）重定向到 Eastern 自定义界面
+        if (screen instanceof net.minecraft.client.gui.screen.world.SelectWorldScreen) {
+            MinecraftClient client = (MinecraftClient) (Object) this;
+            client.setScreen(new com.eastern.gui.mainmenu.EasternWorldScreen());
+            ci.cancel();
+            return;
+        }
+        if (screen instanceof net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen) {
+            MinecraftClient client = (MinecraftClient) (Object) this;
+            client.setScreen(new com.eastern.gui.mainmenu.EasternMultiplayerScreen());
+            ci.cancel();
         }
     }
 

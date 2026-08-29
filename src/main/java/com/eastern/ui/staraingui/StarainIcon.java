@@ -31,4 +31,20 @@ public final class StarainIcon {
     public static final String DASHBOARD = "\ue871";
 
     public static final String LOGO = "\ueb9b";
+
+    public static final String PLAY_ARROW = "\ue037";
+    public static final String SHOP = "\ue8c9";
+    public static final String POWER_SETTINGS_NEW = "\ue8ac";
+    public static final String PALETTE = "\ue40a";
+    public static final String ARROW_BACK = "\ue5c4";
+    public static final String LANGUAGE = "\ue894";
+    public static final String DNS = "\ue875";
+    public static final String SIGNAL_WIFI = "\ue1d8";
+    public static final String PEOPLE = "\uf23e";
+    public static final String VOLUME_UP = "\ue050";
+    public static final String CHAT = "\ue0b7";
+    public static final String KEYBOARD = "\ue312";
+    public static final String ACCESSIBILITY = "\ue84e";
+    public static final String VIDEO_SETTINGS = "\ue63b";
+    public static final String STYLE = "\ue41d";
 }
