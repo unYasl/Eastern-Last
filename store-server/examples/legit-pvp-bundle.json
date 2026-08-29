@@ -1,0 +1,28 @@
+{
+  "KillAura": {
+    "enabled": true,
+    "key": 0,
+    "values": {
+      "Range": 3.0,
+      "Mode": "Legit",
+      "Rotation Speed": 12.0,
+      "Through Walls": false
+    }
+  },
+  "Velocity": {
+    "enabled": true,
+    "key": 0,
+    "values": {
+      "Horizontal": 90.0,
+      "Vertical": 100.0
+    }
+  },
+  "AutoTotem": {
+    "enabled": true,
+    "key": 0
+  },
+  "Sprint": {
+    "enabled": true,
+    "key": 0
+  }
+}

@@ -1,0 +1,19 @@
+package com.eastern.util.misc;
+
+import lombok.experimental.UtilityClass;
+
+import java.security.SecureRandom;
+
+// 随机数工具：区间随机数统一走 SecureRandom
+@UtilityClass
+public class MathUtil {
+    private final SecureRandom random = new SecureRandom();
+
+    public float getRandomInRange(float min, float max) {
+        return random.nextFloat() * (max - min) + min;
+    }
+
+    public long getRandomInRange(long min, long max) {
+        return (long) (random.nextFloat() * (max - min) + min);
+    }
+}

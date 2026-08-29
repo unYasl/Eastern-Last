@@ -1,0 +1,169 @@
+plugins {
+    id 'fabric-loom' version '1.17-SNAPSHOT'
+    id 'maven-publish'
+    id 'io.freefair.lombok' version '8.6'
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
+
+repositories {
+
+
+
+
+
+
+    maven { url = "https://pkgs.dev.azure.com/djtheredstoner/DevAuth/_packaging/public/maven/v1" }
+}
+
+dependencies {
+
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+
+    implementation "io.netty:netty-handler-proxy:${"4.1.111.Final"}"
+    include "io.netty:netty-handler-proxy:${"4.1.111.Final"}"
+    implementation "io.netty:netty-codec-socks:${"4.1.111.Final"}"
+    include "io.netty:netty-codec-socks:${"4.1.111.Final"}"
+
+
+    def skijaVersion = "0.143.9"
+    implementation "io.github.humbleui:skija-windows-x64:${skijaVersion}"
+    include "io.github.humbleui:skija-windows-x64:${skijaVersion}"
+    include "io.github.humbleui:skija-shared:${skijaVersion}"
+
+    implementation "io.github.humbleui:types:0.2.0"
+    include "io.github.humbleui:types:0.2.0"
+
+    def lwjglVersion = "3.3.3"
+    implementation "org.lwjgl:lwjgl-nfd:${lwjglVersion}"
+    include "org.lwjgl:lwjgl-nfd:${lwjglVersion}"
+    runtimeOnly "org.lwjgl:lwjgl-nfd:${lwjglVersion}:natives-windows"
+    include "org.lwjgl:lwjgl-nfd:${lwjglVersion}:natives-windows"
+
+
+
+
+
+    compileOnly "org.apache.commons:commons-lang3:3.14.0"
+    compileOnly "commons-codec:commons-codec:1.16.0"
+    compileOnly "net.sf.jopt-simple:jopt-simple:5.0.4"
+    implementation "com.neovisionaries:nv-i18n:1.29"
+    include "com.neovisionaries:nv-i18n:1.29"
+
+
+    def javacvVersion = "1.5.10"
+    def ffmpegVersion = "6.1.1-1.5.10"
+    def bytedecoPlatform = "windows-x86_64"
+    implementation "org.bytedeco:javacv:${javacvVersion}"
+    include "org.bytedeco:javacv:${javacvVersion}"
+    implementation "org.bytedeco:javacpp:${javacvVersion}"
+    include "org.bytedeco:javacpp:${javacvVersion}"
+    runtimeOnly "org.bytedeco:javacpp:${javacvVersion}:${bytedecoPlatform}"
+    include "org.bytedeco:javacpp:${javacvVersion}:${bytedecoPlatform}"
+    implementation "org.bytedeco:ffmpeg:${ffmpegVersion}"
+    include "org.bytedeco:ffmpeg:${ffmpegVersion}"
+    runtimeOnly "org.bytedeco:ffmpeg:${ffmpegVersion}:${bytedecoPlatform}"
+    include "org.bytedeco:ffmpeg:${ffmpegVersion}:${bytedecoPlatform}"
+
+
+    modRuntimeOnly "me.djtheredstoner:DevAuth-fabric:1.2.2"
+
+}
+
+processResources {
+    inputs.property "version", project.version
+    inputs.property "minecraft_version", project.minecraft_version
+    inputs.property "loader_version", project.loader_version
+    filteringCharset "UTF-8"
+
+    filesMatching("fabric.mod.json") {
+        expand "version": project.version,
+                "minecraft_version": project.minecraft_version,
+                "loader_version": project.loader_version
+    }
+}
+
+
+
+
+
+
+
+loom {
+    runs {
+        client {
+            client()
+
+            property("devauth.enabled", "true")
+            property("devauth.account", "main")
+
+            if (project.hasProperty('mc_username') && project.mc_username?.trim()) {
+                programArgs '--username', project.mc_username
+                if (project.hasProperty('mc_uuid') && project.mc_uuid?.trim()) {
+                    programArgs '--uuid', project.mc_uuid
+                }
+                if (project.hasProperty('mc_accessToken') && project.mc_accessToken?.trim()) {
+                    programArgs '--accessToken', project.mc_accessToken
+                }
+                if (project.hasProperty('mc_userType') && project.mc_userType?.trim()) {
+                    programArgs '--userType', project.mc_userType
+                }
+            }
+        }
+    }
+}
+
+def targetJavaVersion = 21
+tasks.withType(JavaCompile).configureEach {
+
+
+
+
+    it.options.encoding = "UTF-8"
+    if (targetJavaVersion >= 10 || JavaVersion.current().isJava10Compatible()) {
+        it.options.release.set(targetJavaVersion)
+    }
+}
+
+java {
+    def javaVersion = JavaVersion.toVersion(targetJavaVersion)
+    if (JavaVersion.current() < javaVersion) {
+        toolchain.languageVersion = JavaLanguageVersion.of(targetJavaVersion)
+    }
+
+
+
+    withSourcesJar()
+}
+
+jar {
+    from("LICENSE") {
+        rename { "${it}_${project.archives_base_name}" }
+    }
+}
+
+
+publishing {
+    publications {
+        create("mavenJava", MavenPublication) {
+            artifactId = project.archives_base_name
+            from components.java
+        }
+    }
+
+
+    repositories {
+
+
+
+
+    }
+}
