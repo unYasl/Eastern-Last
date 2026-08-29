@@ -2,7 +2,7 @@
 
 Minecraft 1.21.11 Fabric 客户端（PvP / 辅助 / 自绘 UI）。基于 Dsj's RemixClient 重构，UI 全面换用 Skia 自绘。
 
-> 这份 README 主要写给接手人（开发者或 AI）。重点不是介绍功能，而是「项目怎么跑起来」和「哪些地方是坑、哪些东西别再动」。
+> 原神牛逼
 
 ## 快速开始
 
@@ -130,3 +130,7 @@ Minecraft 1.21.11 Fabric 客户端（PvP / 辅助 / 自绘 UI）。基于 Dsj's 
 - `gradle.properties` 里的 `org.gradle.java.home` 是本机路径，**换机器必须改**。
 - `.devauth_cache` 是本地登录缓存，别提交。
 - 这个仓库的默认分支是 `main`（已把 master 合并进来），开发直接推 master 或提 PR 都行。
+
+
+##
+Yasl|26.8.29
