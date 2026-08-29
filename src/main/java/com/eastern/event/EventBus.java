@@ -6,6 +6,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
+// 轻量事件总线：lambda 订阅分发，和反射那套 EventManager 是两条路
+
+///Tanks Cubk
 public final class EventBus {
     public static final EventBus INSTANCE = new EventBus();
 
@@ -37,7 +40,7 @@ public final class EventBus {
         }
     }
 
-    /** Clear all listeners — call on client restart to prevent ghost subscriptions. */
+
     public void clear() {
         listeners.clear();
     }

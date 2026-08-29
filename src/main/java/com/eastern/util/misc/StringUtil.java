@@ -2,6 +2,7 @@ package com.eastern.util.misc;
 
 import lombok.experimental.UtilityClass;
 
+// MC 颜色码（§x）解析成 ARGB，聊天/物品名上色都在这
 @UtilityClass
 public class StringUtil {
     private final int[] colorCodes = new int[32];

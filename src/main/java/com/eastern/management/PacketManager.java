@@ -12,6 +12,7 @@ import com.eastern.util.IMinecraft;
 import lombok.Getter;
 
 @Getter
+// 包的总入口：收包交给 Delay/Backtrack，发包交给 Blink/FakeLag/LagRange
 public class PacketManager implements IMinecraft {
     private final Delay delay = new Delay();
     private final Blink blink = new Blink();

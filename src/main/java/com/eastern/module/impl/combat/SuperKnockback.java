@@ -11,10 +11,7 @@ import com.eastern.util.network.PacketUtil;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.network.packet.c2s.play.ClientCommandC2SPacket;
 
-
-
-////不适配Grim，待修改
-
+/////////////////Remix遗留啥用没有，会爆vl，建议删了或者重写//////////////////////
 public class SuperKnockback extends Module {
     private final ModeValue mode = new ModeValue("Mode", "Packet", "Packet", "WTap");
     private final NumberValue chance = new NumberValue("Chance", 100, 0, 100, 1);
@@ -64,6 +61,7 @@ public class SuperKnockback extends Module {
     private void packetBoost() {
         if (mc.player == null) return;
 
+        // 冲刺开关包连发，骗服务器重新判定冲刺状态，把击退加成拉满
         if (mc.player.isSprinting()) {
             PacketUtil.sendPacket(new ClientCommandC2SPacket(mc.player, ClientCommandC2SPacket.Mode.STOP_SPRINTING));
         }

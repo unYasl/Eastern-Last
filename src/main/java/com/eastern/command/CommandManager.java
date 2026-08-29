@@ -23,6 +23,7 @@ import java.util.Arrays;
 import java.util.List;
 
 @Getter
+// 命令注册表 + 聊天包拦截：看到 "." 开头的消息就截下来当命令跑
 public final class CommandManager implements IMinecraft {
     private final List<Command> commands = new ArrayList<>();
 

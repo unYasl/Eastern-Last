@@ -2,6 +2,7 @@ package com.eastern.util.animation;
 
 import com.eastern.util.animation.impl.SmoothStepAnimation;
 
+// 可随时打断改目标的数值动画，中途换目标也能顺滑接上
 public class ContinualAnimation {
     private float output;
     private float endpoint;

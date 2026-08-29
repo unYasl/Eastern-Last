@@ -7,11 +7,12 @@ import java.awt.*;
 import java.util.function.Supplier;
 
 @Getter
+// 颜色值，内部存 HSB 不是 RGB，取的时候才转回 ARGB
 public final class ColorValue extends Value {
     private float hue = 0.0F;
     private float saturation = 1.0F;
     private float brightness = 1.0F;
-    /** alpha 通道（Nitro ColorValue 同构；默认 255，旧配置/无 alpha 输入行为不变） */
+
     private float alpha = 1.0F;
 
     public ColorValue(String name, Color color, Supplier<Boolean> visible) {
@@ -42,7 +43,7 @@ public final class ColorValue extends Value {
         this.brightness = b;
     }
 
-    /** HSB + alpha 四通道设置（Nitro ClickGui 取色器用） */
+
     public void setHSBA(float h, float s, float b, float a) {
         this.hue = h;
         this.saturation = s;

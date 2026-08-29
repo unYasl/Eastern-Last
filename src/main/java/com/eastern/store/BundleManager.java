@@ -26,14 +26,9 @@ import java.util.function.Consumer;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
-/**
- * 模块包安装器：下载 → MD5 校验 → 解压 → 按类型安装。
- * <p>
- * ebp 包结构（zip）：
- * - manifest.json —— { id, name, version, type }
- * - bundle.json   —— type=config：ModuleConfig 同格式 { 模块名: { enabled, key, values } }
- * - files/*       —— type=resource：资源文件（安装到 Eastern/Cache/Backgrounds/）
- */
+
+// 商店资源包/配置包安装器：下载→MD5 校验→解压→按 manifest 类型装成资源或改模块配置
+// 等待完善。。。。
 public final class BundleManager implements IMinecraft {
 
     private static final Gson GSON = new Gson();
@@ -42,7 +37,7 @@ public final class BundleManager implements IMinecraft {
     private BundleManager() {
     }
 
-    /** 已安装记录（id → version），启动时懒加载 */
+
     public static synchronized Map<String, String> installed() {
         if (INSTALLED.isEmpty()) {
             loadInstalled();
@@ -76,18 +71,13 @@ public final class BundleManager implements IMinecraft {
         return ver != null && ver.equals(bundle.getVersion());
     }
 
-    /**
-     * 完整安装流程（异步）：下载 → 校验 → 解压 → 安装。
-     *
-     * @param progress 进度回调（0~1，IO 线程）
-     * @param status   状态文本回调（IO 线程）
-     */
+
     public static CompletableFuture<Boolean> install(StoreBundle bundle,
                                                      Consumer<Float> progress,
                                                      Consumer<String> status) {
         return StoreApi.download(bundle, progress)
                 .thenApply(file -> {
-                    // 1. MD5 校验
+
                     if (bundle.getMd5() != null && !bundle.getMd5().isEmpty()) {
                         status.accept("校验 MD5...");
                         String actual = md5(file);
@@ -97,14 +87,14 @@ public final class BundleManager implements IMinecraft {
                         }
                     }
 
-                    // 2. 解压到临时目录
+
                     status.accept("解压...");
                     File tempDir = new File(StoreApi.cacheDir(), bundle.getId() + "_tmp");
                     if (tempDir.exists()) deleteDir(tempDir);
                     tempDir.mkdirs();
                     unzip(file, tempDir);
 
-                    // 3. 读取 manifest 决定安装方式
+
                     File manifest = new File(tempDir, "manifest.json");
                     String type = bundle.isResource() ? "resource" : "config";
                     if (manifest.exists()) {
@@ -115,7 +105,7 @@ public final class BundleManager implements IMinecraft {
                         }
                     }
 
-                    // 4. 安装
+
                     if ("resource".equalsIgnoreCase(type)) {
                         status.accept("安装资源...");
                         installResource(tempDir);
@@ -127,14 +117,14 @@ public final class BundleManager implements IMinecraft {
                     deleteDir(tempDir);
                     progress.accept(1f);
 
-                    // 5. 记录
+
                     INSTALLED.put(bundle.getId(), bundle.getVersion());
                     saveInstalled();
                     return true;
                 });
     }
 
-    /** config 安装：bundle.json 应用到模块（ModuleConfig.deserializeModule 同格式） */
+
     private static void installConfig(File bundleJson) {
         if (!bundleJson.exists()) {
             throw new RuntimeException("bundle.json missing");
@@ -157,7 +147,7 @@ public final class BundleManager implements IMinecraft {
         if (obj.has("enabled")) {
             boolean shouldEnable = obj.get("enabled").getAsBoolean();
             if (shouldEnable != module.isEnabled()) {
-                // 主线程开关模块（避免事件注册竞态）
+
                 mc.execute(module::toggle);
             }
         }
@@ -208,7 +198,7 @@ public final class BundleManager implements IMinecraft {
         }
     }
 
-    /** resource 安装：files/* 复制到背景目录（BackgroundManager 会自动扫描） */
+
     private static void installResource(File tempDir) {
         File filesDir = new File(tempDir, "files");
         if (!filesDir.exists() || filesDir.listFiles() == null) {
@@ -246,7 +236,7 @@ public final class BundleManager implements IMinecraft {
         }
     }
 
-    // ========== 工具 ==========
+
 
     private static String md5(File file) {
         try {
@@ -269,7 +259,7 @@ public final class BundleManager implements IMinecraft {
             ZipEntry entry;
             while ((entry = zis.getNextEntry()) != null) {
                 File out = new File(destDir, entry.getName());
-                // zip slip 防护
+
                 if (!out.toPath().normalize().startsWith(destDir.toPath().normalize())) {
                     continue;
                 }

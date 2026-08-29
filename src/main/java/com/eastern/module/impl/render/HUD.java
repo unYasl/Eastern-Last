@@ -11,12 +11,9 @@ import lombok.Getter;
 import java.awt.*;
 
 @Getter
+// 全局配色中心：各 HUD 都来问 getColor 要主题色
 public class HUD extends Module {
-    /**
-     * 默认走 Nitro Theme 规格（Nitro HUD.java）：
-     * BEGIN_COLOR(31,162,255) → END_COLOR(166,255,203)，fadeBetween 4000ms 往返渐变
-     * = Eastern ColorUtil.getFade 语义（Fade 模式）
-     */
+
     private final ModeValue colorMode = new ModeValue("Color Setting", "Fade", "Rainbow", "Fade", "Double", "Custom");
     private final ColorValue mainColor = new ColorValue("Main Color", new Color(31, 162, 255));
     private final ColorValue secondColor = new ColorValue("Second Color", new Color(166, 255, 203), () -> colorMode.is("Fade") || colorMode.is("Double"));

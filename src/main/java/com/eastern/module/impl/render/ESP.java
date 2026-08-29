@@ -23,6 +23,7 @@ import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
 
+// 玩家透视：3D 里收集目标投影坐标，2D 里画框/血条/护甲条
 public final class ESP extends Module {
     public final BoolValue esp2d = new BoolValue("2D ESP", true);
     public final BoolValue healthBar = new BoolValue("Health Bar", true);

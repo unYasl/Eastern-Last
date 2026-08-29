@@ -10,6 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+// 攻击实体入口，AttackEvent 在这拦，Aura/防误伤这类模块从这里插手
 @Mixin(ClientPlayerInteractionManager.class)
 public class MixinClientPlayerInteractionManager implements IMinecraft {
 

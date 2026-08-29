@@ -8,9 +8,8 @@ import net.minecraft.util.Formatting;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * 聊天命令（参考 LiquidBounce CommandSay）：绕过命令前缀直接发送消息（含 / 开头原版命令）。
- */
+
+// .say：正常发条聊天消息，绕过命令前缀
 public final class SayCommand extends Command implements IMinecraft {
 
     public SayCommand() {

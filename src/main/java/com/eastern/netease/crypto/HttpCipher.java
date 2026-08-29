@@ -6,17 +6,8 @@ import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 
-/**
- * X19 HTTP 加密层（Nirvana.WPFLauncher.Http.HttpUtil 1:1 移植）。
- * <p>
- * 用于 /authentication-otp 等接口的请求体加密与响应解密：
- * - 16 组 AES-128 密钥，请求方随机选一组，密钥索引放在报文末字节
- * - IV 固定 "szkgpbyimxavqjcn"，同时也是填充标记
- * - 自定义填充：明文补齐到 16 倍数（最少 +16），尾部填 IV 字节 + 0x00
- * - 解密后从尾部数 16 个非零字节（IV 标记）定位原始数据边界
- * <p>
- * 报文结构：[16B IV][AES-CBC 密文（含 PKCS7）][1B 密钥标记]
- */
+
+// X19 HTTP 登录接口的 AES-CBC 加密：16 把 key 随机挑一把，key 索引藏在最后一个字节的高 4 位
 public final class HttpCipher {
 
     private static final String[] HTTP_KEYS = {
@@ -32,22 +23,22 @@ public final class HttpCipher {
     private HttpCipher() {
     }
 
-    /** HttpEncrypt：body → [16B IV][密文][1B key 标记]。 */
+
     public static byte[] encrypt(byte[] body) {
         try {
-            // 补齐到 16 倍数（最少 +16），尾部填 IV 字节，剩余填 0
+
             int total = (int) Math.ceil((body.length + 16) / 16.0) * 16;
             byte[] padded = new byte[total];
             System.arraycopy(body, 0, padded, 0, body.length);
             int ivFill = Math.min(16, total - body.length);
             System.arraycopy(IV, 0, padded, body.length, ivFill);
 
-            // 随机密钥（0..14，与 C# Random.Next(0, len-1) 一致）
+
             int keyIdx = RANDOM.nextInt(HTTP_KEYS.length - 1);
             byte marker = (byte) ((keyIdx << 4) | 2);
 
-            // C# Aes.Padding = PaddingMode.None：数据已手动补齐到 16 倍数，绝不能再加 PKCS7
-            // （多一块填充会导致服务器侧 body 边界错位，认证必失败）
+
+
             Cipher cipher = Cipher.getInstance("AES/CBC/NoPadding");
             cipher.init(Cipher.ENCRYPT_MODE,
                     new SecretKeySpec(HTTP_KEYS[keyIdx].getBytes(StandardCharsets.US_ASCII), "AES"),
@@ -64,7 +55,7 @@ public final class HttpCipher {
         }
     }
 
-    /** HttpDecrypt：[16B IV][密文][1B key 标记] → body。 */
+
     public static byte[] decrypt(byte[] data) {
         if (data.length < 18) return null;
         try {
@@ -74,21 +65,21 @@ public final class HttpCipher {
             byte[] cipherText = new byte[data.length - 17];
             System.arraycopy(data, 16, cipherText, 0, cipherText.length);
 
-            // C# Aes.Padding = PaddingMode.None：服务器密文无 PKCS7 填充，
-            // 用 PKCS5Padding 解密必抛 BadPadding（之前"认证响应解密失败"的根因）
+
+
             Cipher cipher = Cipher.getInstance("AES/CBC/NoPadding");
             cipher.init(Cipher.DECRYPT_MODE,
                     new SecretKeySpec(HTTP_KEYS[keyIdx].getBytes(StandardCharsets.US_ASCII), "AES"),
                     new IvParameterSpec(iv));
             byte[] padded = cipher.doFinal(cipherText);
 
-            // 从尾部数 16 个非零字节（IV 标记），跳过 0 填充
+
             int found = 0;
             int pos = padded.length - 1;
             while (found < 16 && pos >= 0) {
                 if (padded[pos--] != 0) found++;
             }
-            if (found < 16) return null; // 标记不完整，数据异常
+            if (found < 16) return null;
             int bodyLen = pos + 1;
             byte[] out = new byte[bodyLen];
             System.arraycopy(padded, 0, out, 0, bodyLen);

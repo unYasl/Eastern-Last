@@ -10,6 +10,7 @@ import net.minecraft.client.gui.DrawContext;
 
 import java.awt.*;
 
+// 屏幕通用按钮：悬停有缓动，点了执行传入的回调
 public class AdaptiveButton implements IMinecraft {
     private final EasingAnimation animation = new EasingAnimation(Easing.EASE_OUT_EXPO, 350);
     private float x, y, width, height;

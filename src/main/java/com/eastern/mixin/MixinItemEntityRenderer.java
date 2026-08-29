@@ -21,6 +21,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+// 物品掉落物渲染整段接管，ItemPhysics 的旋转物理全在这
 @Mixin(ItemEntityRenderer.class)
 public abstract class MixinItemEntityRenderer extends EntityRenderer<ItemEntity, ItemEntityRenderState> implements IMinecraft {
 

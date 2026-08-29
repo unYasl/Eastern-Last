@@ -5,6 +5,7 @@ import net.minecraft.client.gui.DrawContext;
 
 import java.awt.*;
 
+// 手写逐行扫描线画圆角矩形（带抗锯齿），圆角靠每行缩进模拟
 @UtilityClass
 public class RoundedUtils {
 
@@ -22,10 +23,10 @@ public class RoundedUtils {
         int a = (color >> 24) & 0xFF;
         int rgb = color & 0xFFFFFF;
 
-        // Main rectangle (full width, no horizontal rounding)
+
         Render2D.drawRect(context, x, y + radius, width, height - 2 * radius, color);
 
-        // Top and bottom rounded strips
+
         int rows = (int) radius;
         for (int i = 0; i < rows; i++) {
             float inset = getCornerInset(i, radius);
@@ -45,21 +46,21 @@ public class RoundedUtils {
         int leftPixel = (int) Math.floor(leftBound);
         int rightPixel = (int) Math.floor(rightBound);
 
-        // Left anti-aliased edge
+
         float leftCoverage = leftPixel + 1 - leftBound;
         if (leftCoverage > 0 && leftPixel < rightPixel) {
             int c = (Math.round(a * leftCoverage) << 24) | rgb;
             Render2D.drawRect(context, leftPixel, y, 1, 1, c);
         }
 
-        // Right anti-aliased edge
+
         float rightCoverage = rightBound - rightPixel;
         if (rightCoverage > 0 && rightPixel > leftPixel) {
             int c = (Math.round(a * rightCoverage) << 24) | rgb;
             Render2D.drawRect(context, rightPixel, y, 1, 1, c);
         }
 
-        // Main bar
+
         float mainX = leftPixel + 1;
         float mainW = rightPixel - leftPixel - 1;
         if (mainW > 0) {
@@ -107,21 +108,21 @@ public class RoundedUtils {
         int leftPixel = (int) Math.floor(leftBound);
         int rightPixel = (int) Math.floor(rightBound);
 
-        // Left edge
+
         float leftCoverage = leftPixel + 1 - leftBound;
         if (leftCoverage > 0 && leftPixel < rightPixel) {
             int c = ColorUtil.applyOpacity(leftColor, leftCoverage);
             Render2D.drawRect(context, leftPixel, y, 1, 1, c);
         }
 
-        // Right edge
+
         float rightCoverage = rightBound - rightPixel;
         if (rightCoverage > 0 && rightPixel > leftPixel) {
             int c = ColorUtil.applyOpacity(rightColor, rightCoverage);
             Render2D.drawRect(context, rightPixel, y, 1, 1, c);
         }
 
-        // Main gradient bar
+
         float mainX = leftPixel + 1;
         float mainW = rightPixel - leftPixel - 1;
         if (mainW > 0) {
@@ -155,12 +156,12 @@ public class RoundedUtils {
             float innerInset = getInset(i, height, innerR);
             if (outerInset <= innerInset) continue;
 
-            // Left outline part
+
             float leftOuter = x + outerInset;
             float leftInner = x + innerInset;
             drawAAEdge(context, leftOuter, leftInner, rowY, color, false);
 
-            // Right outline part
+
             float rightInner = x + width - innerInset;
             float rightOuter = x + width - outerInset;
             drawAAEdge(context, rightInner, rightOuter, rowY, color, true);
@@ -183,17 +184,17 @@ public class RoundedUtils {
             return;
         }
 
-        // First partial pixel
+
         float firstCoverage = p1 + 1 - bound1;
         int firstC = (Math.round(a * firstCoverage) << 24) | rgb;
         Render2D.drawRect(context, p1, y, 1, 1, firstC);
 
-        // Last partial pixel
+
         float lastCoverage = bound2 - p2;
         int lastC = (Math.round(a * lastCoverage) << 24) | rgb;
         Render2D.drawRect(context, p2, y, 1, 1, lastC);
 
-        // Middle solid pixels
+
         float mainX = p1 + 1;
         float mainW = p2 - p1 - 1;
         if (mainW > 0) {

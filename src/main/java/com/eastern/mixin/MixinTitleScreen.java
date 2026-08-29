@@ -8,6 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+// 原版标题屏直接砍掉，换成自研 MainMenu
 @Mixin(TitleScreen.class)
 public abstract class MixinTitleScreen implements IMinecraft {
 

@@ -6,23 +6,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
-/**
- * 网易 Yggdrasil 二进制序列化（Nirvana.Cipher YggdrasilExtensions/StreamExtensions 1:1 移植）。
- * <p>
- * ⚠️ .NET BitConverter / MemoryStream 扩展默认是小端（littleEndian: true），
- * 且 WriteString 是 1 字节长度前缀（不是 MC 风格 VarInt，也不是 int 长度）。
- * <p>
- * 格式（全部小端，与 C# 原版逐字节一致）：
- * - WriteInt：4 字节 LE
- * - WriteLong：8 字节 LE
- * - WriteShort：2 字节 LE
- * - WriteString：1 字节长度 + UTF-8 字节（长度必须 ≤255）
- * - WriteShortString：2 字节 LE 长度 + UTF-8 字节
- * - WriteByteLengthString：1 字节长度 + UTF-8 字节（与 WriteString 相同）
- * - WriteBytes：裸字节
- * - WriteShortBytes：2 字节 LE 长度 + 字节
- * - 帧（toFramed/readFramed）：2 字节 LE 长度前缀 + 载荷
- */
+
+// 网易私有二进制协议的读写工具：小端 int/long、带长度前缀的字符串，readFramed 按 2 字节长度读帧
 public final class NeteaseBinary {
 
     private final ByteArrayOutputStream bos = new ByteArrayOutputStream(256);
@@ -52,7 +37,7 @@ public final class NeteaseBinary {
         return this;
     }
 
-    /** 1 字节长度前缀（C# WriteString / WriteByteLengthString）。 */
+
     public NeteaseBinary writeString(String s) {
         byte[] data = s.getBytes(StandardCharsets.UTF_8);
         if (data.length > 255) {
@@ -63,7 +48,7 @@ public final class NeteaseBinary {
         return this;
     }
 
-    /** 2 字节 LE 长度前缀（C# WriteShortString，默认 littleEndian=true）。 */
+
     public NeteaseBinary writeShortString(String s) {
         byte[] data = s.getBytes(StandardCharsets.UTF_8);
         writeShort(data.length);
@@ -71,7 +56,7 @@ public final class NeteaseBinary {
         return this;
     }
 
-    /** 2 字节 BE 长度前缀（C# WriteShortString(v, false)——InitializeMessage 的版本字段专用）。 */
+
     public NeteaseBinary writeShortStringBE(String s) {
         byte[] data = s.getBytes(StandardCharsets.UTF_8);
         bos.write((data.length >>> 8) & 0xFF);
@@ -80,19 +65,19 @@ public final class NeteaseBinary {
         return this;
     }
 
-    /** 1 字节长度前缀（与 C# WriteString 相同，仅语义区分）。 */
+
     public NeteaseBinary writeByteLengthString(String s) {
         return writeString(s);
     }
 
-    /** 2 字节 LE 长度前缀 + 字节（C# WriteShortBytes）。 */
+
     public NeteaseBinary writeShortBytes(byte[] data) {
         writeShort(data.length);
         bos.writeBytes(data);
         return this;
     }
 
-    /** 2 字节 LE 长度前缀包装（C# message.WriteShort(len) + payload）。 */
+
     public byte[] toFramed() {
         byte[] payload = bos.toByteArray();
         ByteArrayOutputStream out = new ByteArrayOutputStream(payload.length + 2);
@@ -106,9 +91,9 @@ public final class NeteaseBinary {
         return bos.toByteArray();
     }
 
-    // ===== 读侧 =====
 
-    /** 读 2 字节 LE 长度前缀 + 载荷（C# ReadSteamWithInt16Async：BitConverter.ToInt16 小端）。 */
+
+
     public static byte[] readFramed(InputStream in) throws IOException {
         int lo = readByte(in);
         int hi = readByte(in);

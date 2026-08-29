@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+// 键盘移动输入合成，MoveInputEvent 在这改方向/跳跃/潜行，改移动手感就动这
 @Mixin(KeyboardInput.class)
 public abstract class MixinKeyboardInput extends Input implements IMinecraft {
 

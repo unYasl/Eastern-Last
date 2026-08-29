@@ -24,33 +24,21 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
-/**
- * 网易内置进服流程（EastSideNEL JoinGame 1:1 移植 + Eastern 自动连接扩展）。
- * <p>
- * 流程（全部数据从 X19 API 动态获取，不硬编码版本）：
- * 1. 服务器详情（item-details/get_v2）→ McVersionList[0] 版本 + 备用地址
- * 2. 服务器真实地址（item-address/get）
- * 3. 角色列表（game-character/query）取第一个角色
- * 4. 核心模组列表（认证用 modInfo）
- * 5. Md5Mapping 完整性证明（bootstrapMd5/datFileMd5）
- * 6. 启动本地 MITM 代理（握手 FML 标记/角色名与 UUID 替换/brand 伪装/加密握手 MITM）
- * 7. {@link #connect} 自动连接 127.0.0.1:{localPort}（玩家无需手动添加服务器）
- * <p>
- * 断线清理：世界卸载（WorldEvent world==null）且 5 秒内无新连接时自动关闭代理。
- */
+
+// 网易进服流程编排：查版本/地址/角色→拉起本地代理→撞上加密请求时回调 yggdrasil 认证→连 127.0.0.1
 public final class JoinGameFlow {
 
-    /** CRC salt（EastSideNEL Backend.cs 实际使用值） */
+
     private static final String CRC_SALT = "18A43EEE9CA5A69277FCA28B984B8427";
 
-    /** 世界卸载后等待重连的窗口（毫秒）：期间有新连接则保留代理 */
+
     private static final long DISCONNECT_GRACE_MS = 5000;
 
     private static final AtomicReference<NeteaseProxy> ACTIVE_PROXY = new AtomicReference<>();
     private static final AtomicBoolean CLEANUP_SCHEDULED = new AtomicBoolean(false);
     private static volatile long lastConnectionActivity = 0;
 
-    /** 进服流程专用线程池（阻塞 IO：HTTP API + Yggdrasil TCP 认证 + 代理启动）。 */
+
     private static final ExecutorService EXECUTOR = Executors.newCachedThreadPool(r -> {
         Thread t = new Thread(r, "Eastern-Netease-Join");
         t.setDaemon(true);
@@ -69,12 +57,12 @@ public final class JoinGameFlow {
         }
     }
 
-    /** 当前活跃代理（null=未连接）。 */
+
     public static NeteaseProxy activeProxy() {
         return ACTIVE_PROXY.get();
     }
 
-    /** 断开当前代理。 */
+
     public static void disconnect() {
         NeteaseProxy proxy = ACTIVE_PROXY.getAndSet(null);
         if (proxy != null) {
@@ -82,16 +70,12 @@ public final class JoinGameFlow {
         }
     }
 
-    /** 代理连接活动打点（NeteaseProxy 建立新连接时调用，抑制延迟清理）。 */
+
     public static void markConnectionActivity() {
         lastConnectionActivity = System.currentTimeMillis();
     }
 
-    /**
-     * 进入网易服务器（完整流程，版本/地址/角色全部动态获取）。
-     *
-     * @param server 服务器条目（来自 fetchServerList）
-     */
+
     public static CompletableFuture<JoinResult> join(X19ApiClient.NetGameItem server) {
         return CompletableFuture.supplyAsync(() -> {
             try {
@@ -102,14 +86,14 @@ public final class JoinGameFlow {
                 String serverId = server.entity_id;
                 String serverName = server.displayName();
 
-                // 1. 服务器详情：版本 + 备用地址
+
                 X19ApiClient.ServerDetail detail = X19ApiClient.fetchServerDetail(serverId).join();
                 String gameVersion = detail != null ? detail.firstVersion() : null;
                 if (gameVersion == null || gameVersion.isEmpty()) {
                     return JoinResult.fail("获取服务器版本失败（详情无 mc_version_list）");
                 }
 
-                // 2. 真实地址（item-address/get 优先，失败回退详情里的 server_address）
+
                 String host = null;
                 int port = 0;
                 try {
@@ -136,7 +120,7 @@ public final class JoinGameFlow {
                     port = 25565;
                 }
 
-                // 3. 角色列表（第一个角色）
+
                 java.util.List<X19ApiClient.GameCharacter> characters =
                         X19ApiClient.fetchCharacters(serverId, session.userId).join();
                 if (characters == null || characters.isEmpty()) {
@@ -144,14 +128,14 @@ public final class JoinGameFlow {
                 }
                 String roleName = characters.get(0).name;
 
-                // 4. Md5 完整性
+
                 if (!Md5Mapping.isSupported(gameVersion)) {
                     return JoinResult.fail("不支持的版本: " + gameVersion
                             + "（当前支持: " + String.join(", ", Md5Mapping.supportedVersions()) + "）");
                 }
                 Md5Mapping.Md5Pair md5 = Md5Mapping.get(gameVersion);
 
-                // 5. X19 客户端版本（认证用，失败用 0.0.0 兜底）
+
                 String x19Version;
                 try {
                     x19Version = X19ApiClient.fetchLatestGameVersion().join();
@@ -160,10 +144,10 @@ public final class JoinGameFlow {
                 }
                 final String finalX19Version = x19Version;
 
-                // 6. 核心模组（认证 modInfo；失败用空列表）
+
                 String modInfo = X19ApiClient.fetchCoreModsJson(gameVersion, 2).join();
 
-                // 7. 网易角色 UUID（LoginStart 替换 + session 替换，等价 fantnel --username/--uuid）
+
                 int userId;
                 try {
                     userId = Integer.parseInt(session.userId);
@@ -172,7 +156,7 @@ public final class JoinGameFlow {
                 }
                 String roleUuid = Skip32Cipher.generateRoleUuid(roleName, userId);
 
-                // 8. 关闭旧代理，启动新代理
+
                 disconnect();
                 InterceptorConfig config = new InterceptorConfig();
                 config.setGameId(serverId);
@@ -184,7 +168,7 @@ public final class JoinGameFlow {
                 config.setForwardPort(port);
                 config.setModInfo(modInfo);
                 config.setOnJoinServer(certification -> {
-                    // Yggdrasil join（EastSideNEL JoinGame 的认证回调，同步阻塞）
+
                     YggdrasilClient.GameProfile profile = new YggdrasilClient.GameProfile(
                             serverId, gameVersion, md5.bootstrapMd5(), md5.datFileMd5(),
                             modInfo, userId, session.token);
@@ -211,34 +195,25 @@ public final class JoinGameFlow {
         }, EXECUTOR);
     }
 
-    /**
-     * 自动连接本地代理（一键进服的最后一步，必须在主线程调用）：
-     * 1. 替换客户端 session 为网易角色（roleName + roleUuid，与 fantnel 启动参数等价）
-     * 2. ConnectScreen.connect 直连 127.0.0.1:{localPort}
-     */
+
     public static void connect(JoinResult result, Screen parent) {
         connectTo(result.serverName(), result.roleName(), result.roleUuid(),
                 "127.0.0.1", result.localPort(), parent);
     }
 
-    /**
-     * 通用直连（本地代理或 Fantnel 代理）：
-     * session 替换为网易角色 + ConnectScreen.connect 直连指定地址。
-     *
-     * @param roleUuid 32 位 hex（可为 null=不替换 UUID）
-     */
+
     public static void connectTo(String serverName, String roleName, String roleUuid,
                                  String host, int port, Screen parent) {
         MinecraftClient client = MinecraftClient.getInstance();
         client.execute(() -> {
-            // session 替换：游戏内显示网易角色身份（等价 fantnel --username/--uuid）
+
             try {
                 UUID uuid = null;
                 if (roleUuid != null && roleUuid.length() == 32) {
                     uuid = UUID.fromString(roleUuid.replaceFirst(
                             "(\\w{8})(\\w{4})(\\w{4})(\\w{4})(\\w{12})", "$1-$2-$3-$4-$5"));
                 } else if (roleName != null) {
-                    // 离线 UUID 兜底
+
                     uuid = UUID.nameUUIDFromBytes(("OfflinePlayer:" + roleName).getBytes(StandardCharsets.UTF_8));
                 }
                 if (roleName != null && uuid != null) {
@@ -259,9 +234,9 @@ public final class JoinGameFlow {
         });
     }
 
-    /* ===== 断线自动清理 ===== */
 
-    /** 世界卸载监听器（由 Eastern.init 注册）。 */
+
+
     public static final Object WORLD_LISTENER = new Object() {
         @EventTarget
         public void onWorldEvent(WorldEvent event) {
@@ -276,7 +251,7 @@ public final class JoinGameFlow {
                 }
                 NeteaseProxy proxy = ACTIVE_PROXY.get();
                 if (proxy == null || proxy == ACTIVE_PROXY.get()) {
-                    // 等待窗口内没有新连接活动 → 关闭代理
+
                     if (proxy != null && System.currentTimeMillis() - lastConnectionActivity >= DISCONNECT_GRACE_MS
                             && !proxy.hasActiveConnections()) {
                         Eastern.logger.info("[JoinGame] world unloaded and no reconnection, shutting down proxy");

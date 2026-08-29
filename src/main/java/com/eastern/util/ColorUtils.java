@@ -2,6 +2,7 @@ package com.eastern.util;
 
 import java.awt.*;
 
+// 颜色按 ARGB 拆包打包，插值、调透明度、混合都在这
 public class ColorUtils {
 
     public static int interpolate(int color1, int color2, float factor) {

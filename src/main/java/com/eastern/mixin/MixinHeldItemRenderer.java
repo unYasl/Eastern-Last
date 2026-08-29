@@ -49,7 +49,7 @@ public abstract class MixinHeldItemRenderer implements IMinecraft {
             boolean bl = hand == Hand.MAIN_HAND;
             Arm arm = bl ? player.getMainArm() : player.getMainArm().getOpposite();
 
-            if (bl) { // Item Spoof
+            if (bl) {
                 ItemStack spoofedSlot = ItemSpoofUtil.getStack();
                 item = spoofedSlot != null ? spoofedSlot : item;
             }
@@ -195,8 +195,21 @@ public abstract class MixinHeldItemRenderer implements IMinecraft {
         }
     }
 
+    // 挥剑动画核心：OldHitting 开着就用它的，否则退回原版挥砍曲线
     @Unique
     private void swingArm(float swingProgress, float equipProgress, MatrixStack matrices, int armX, Arm arm) {
+
+
+
+        com.eastern.module.impl.render.OldHittingModule oldHitting =
+                instance.getModuleManager().getModule(com.eastern.module.impl.render.OldHittingModule.class);
+        if (oldHitting != null && oldHitting.isEnabled() && arm == Arm.RIGHT
+                && mc.player != null && mc.player.getMainHandStack().isIn(ItemTags.SWORDS)
+                && mc.options.useKey.isPressed()) {
+            oldHitting.render(matrices, swingProgress);
+            return;
+        }
+
         float f = -0.4F * MathHelper.sin(MathHelper.sqrt(swingProgress) * (float) Math.PI);
         float g = 0.2F * MathHelper.sin(MathHelper.sqrt(swingProgress) * ((float) Math.PI * 2F));
         float h = -0.2F * MathHelper.sin(swingProgress * (float) Math.PI);

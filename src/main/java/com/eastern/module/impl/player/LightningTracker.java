@@ -9,6 +9,7 @@ import net.minecraft.entity.EntityType;
 import net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket;
 import net.minecraft.util.math.Vec3d;
 
+///没啥卵用
 public class LightningTracker extends Module {
 
     public LightningTracker() {

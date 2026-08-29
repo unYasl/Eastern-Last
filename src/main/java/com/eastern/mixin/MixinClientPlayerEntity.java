@@ -104,25 +104,26 @@ public abstract class MixinClientPlayerEntity extends AbstractClientPlayerEntity
         }
     }
 
+    // 移动包整段重写：MotionEvent 在这拦，想改角度/位置就改 event 再发包，别直接动玩家实体
     @Inject(method = "sendMovementPackets", at = @At("HEAD"), cancellable = true)
     private void sendMovementPackets(final CallbackInfo ci) {
         if (this.isCamera()) {
             MotionEvent event = new MotionEvent(this.getX(), this.getY(), this.getZ(), this.getYaw(), this.getPitch(), this.isOnGround(), this.horizontalCollision);
             Eastern.instance.getEventManager().call(event);
 
-            // Grim PacketOrderF：sprint 包必须在动作包（ATTACK/INTERACT/USE_ITEM）之后、flying 之前。
-            // vanilla 时序：handleInputEvents(攻击) → tickMovement(移动) → sendSprintingPacket → flying。
-            // 攻击已在 LivingUpdateEvent（tickMovement HEAD）执行，PRE 事件只做 AutoBlock，
-            // 故 sprint 包必须放在 PRE 事件分发之后发送，保证 ATTACK → ANIMATION → SPRINT → FLYING。
+
+
+
+
             this.sendSprintingPacket();
 
             if (!event.isCancelled()) {
-                // 【Grim AimModulo360 防线】发送出口同余角归一（±k*360 物理等价）：
-                // 与上一实际发送 yaw（lastYawClient）保持连续域，raw delta 恒 ≤180 < 320。
-                // 【必须在 g/h 计算之前】否则 Aura 输出 wrap 域恒定值 X、发送值恒定 Y 时，
-                // g = X - Y ≠ 0 误判 look 变化 → 每 tick 发送完全相同的 look 包
-                // → Grim AimDuplicateLook (from == to) 每 tick flag。
-                // 校正后 g = 0 → isLookChanged=false → 不发 look 包，与 vanilla 语义一致。
+
+
+
+
+
+
                 if (Math.abs(event.getYaw() - this.lastYawClient) > 180.0F) {
                     event.setYaw(this.lastYawClient
                             + MathHelper.wrapDegrees(event.getYaw() - this.lastYawClient));

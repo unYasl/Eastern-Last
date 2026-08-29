@@ -8,6 +8,7 @@ import com.eastern.module.value.impl.ModeValue;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 
+// 亮屏：Effects 模式给自己续夜视 + 拉伽马，关掉时清掉夜视
 public class Brightness extends Module {
     private final ModeValue mode = new ModeValue("Mode", "Effects", "Effects", "Gamma");
 

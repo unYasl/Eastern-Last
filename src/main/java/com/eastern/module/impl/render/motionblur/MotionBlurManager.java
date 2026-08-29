@@ -20,12 +20,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * 动态模糊管理器（移植自 PVPUtils MotionBlurManager，Mojmap→yarn 映射）
- *
- * - velocity 算法：通过 PreEntityBlur / PostRenderBlur 两个后处理 pass 实现运动速度模糊
- * - 帧混合/累积算法：委托给 FrameBlendingManager（历史帧采样）
- */
+
+// 动态模糊调度：在渲染前/后/F5 三个点插 blur pass，旧帧和相机速度都在这算
 public final class MotionBlurManager implements IMinecraft {
     private static final FrameTimer frameTimer = new FrameTimer();
     private static final CameraState cameraState = new CameraState();

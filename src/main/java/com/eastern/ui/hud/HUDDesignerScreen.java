@@ -27,6 +27,7 @@ import org.lwjgl.glfw.GLFW;
 import java.util.ArrayList;
 import java.util.List;
 
+// HUD 布局编辑器：拖动定位、滚轮缩放、右键开设置面板，拖动时带吸附线
 public class HUDDesignerScreen extends Screen implements IMinecraft {
     private static final float SNAP_THRESHOLD = 8f;
 
@@ -37,7 +38,7 @@ public class HUDDesignerScreen extends Screen implements IMinecraft {
     private HUDSlot dragging = null;
     private float dragOffsetX, dragOffsetY;
 
-    /** 右键/点 cog 打开的模块设置面板（OneConfig 风格，HUD 专属设置入口） */
+
     private HUDSettingsPanel settingsPanel;
 
     private final Paint strokePaint = new Paint();
@@ -69,7 +70,7 @@ public class HUDDesignerScreen extends Screen implements IMinecraft {
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         if (closing && !openAnimation.isRunning() && openAnimation.getValue() <= 0.01f) {
             instance.getConfigManager().saveAll();
-            // 按当前 GUI 风格返回对应的 ClickGUI
+
             com.eastern.module.impl.render.ClickGui clickGui =
                     (com.eastern.module.impl.render.ClickGui) instance.getModuleManager().getModule(com.eastern.module.impl.render.ClickGui.class);
             mc.setScreen(clickGui != null && clickGui.isOneConfigStyle()
@@ -108,7 +109,7 @@ public class HUDDesignerScreen extends Screen implements IMinecraft {
         renderHeader(canvas, sw, sh, easedProgress);
         renderHUDSlots(canvas, sw, sh, rawMouseX, rawMouseY, easedProgress);
 
-        // 模块设置面板（右键/cog 打开）：拖拽中的滑条/取色每帧追踪鼠标
+
         if (settingsPanel != null) {
             if (settingsPanel.isFullyClosed()) {
                 settingsPanel = null;
@@ -168,7 +169,7 @@ public class HUDDesignerScreen extends Screen implements IMinecraft {
                 x = newX;
                 y = newY;
 
-                // 设置面板跟随所属框移动
+
                 if (settingsPanel != null && settingsPanel.module == slot.hudModule) {
                     settingsPanel.layout(x, y, w, sw, sh);
                 }
@@ -213,7 +214,7 @@ public class HUDDesignerScreen extends Screen implements IMinecraft {
                 drawCrosshair(canvas, x + w / 2f, y + h / 2f, alpha);
             }
 
-            // cog：hover 框时右上角浮现设置入口（oc1/cog，与面板打开状态联动高亮）
+
             float cogAlpha = Math.max(hoverProg, settingsPanel != null && settingsPanel.module == slot.hudModule ? 1f : 0f);
             if (cogAlpha > 0.02f) {
                 float cogX = x + w - 26f, cogY = y + 5f;
@@ -309,13 +310,13 @@ public class HUDDesignerScreen extends Screen implements IMinecraft {
         float sw = (float) mc.getWindow().getScaledWidth();
         float sh = (float) mc.getWindow().getScaledHeight();
 
-        // 1. 设置面板优先消费（开关/滑条/下拉/取色/close）
+
         if (settingsPanel != null && settingsPanel.mouseClicked(mx, my, click.button())) {
             return true;
         }
 
         if (click.button() == 0) {
-            // 2. cog：打开对应模块设置面板
+
             for (HUDSlot slot : slots) {
                 float x = slot.hudModule.getDesignerLeft(sw);
                 float y = slot.hudModule.getDesignerTop(sh);
@@ -330,7 +331,7 @@ public class HUDDesignerScreen extends Screen implements IMinecraft {
                 }
             }
 
-            // 3. 框拖拽
+
             for (HUDSlot slot : slots) {
                 float x = slot.hudModule.getDesignerLeft(sw);
                 float y = slot.hudModule.getDesignerTop(sh);
@@ -344,7 +345,7 @@ public class HUDDesignerScreen extends Screen implements IMinecraft {
                 }
             }
         } else if (click.button() == 1) {
-            // 右键框：打开对应模块设置面板
+
             for (HUDSlot slot : slots) {
                 float x = slot.hudModule.getDesignerLeft(sw);
                 float y = slot.hudModule.getDesignerTop(sh);
@@ -364,7 +365,7 @@ public class HUDDesignerScreen extends Screen implements IMinecraft {
         return super.mouseClicked(click, bl);
     }
 
-    /** 打开/切换设置面板（右键或 cog 入口；面板出现在框旁） */
+
     private void openSettingsPanel(HUDSlot slot, float x, float y, float w, float sw, float sh) {
         if (settingsPanel != null) settingsPanel.close();
         settingsPanel = new HUDSettingsPanel(slot.hudModule);
@@ -384,7 +385,7 @@ public class HUDDesignerScreen extends Screen implements IMinecraft {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-        // 设置面板 hover 时滚轮归面板（滚动设置列表）
+
         if (settingsPanel != null && settingsPanel.mouseScrolled(mouseX, mouseY, verticalAmount)) {
             return true;
         }
@@ -420,7 +421,7 @@ public class HUDDesignerScreen extends Screen implements IMinecraft {
     @Override
     public boolean keyPressed(KeyInput input) {
         if (input.key() == GLFW.GLFW_KEY_ESCAPE) {
-            // 设置面板开着先关面板，再退出 EditHUD
+
             if (settingsPanel != null) {
                 settingsPanel.close();
                 return true;

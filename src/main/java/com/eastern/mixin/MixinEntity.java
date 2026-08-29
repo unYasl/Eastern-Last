@@ -15,6 +15,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+// 所有实体通用：LookEvent（视线向量）和 StrafeEvent（水平移动）都只拦本地玩家
 @Mixin(Entity.class)
 public abstract class MixinEntity implements IMinecraft {
 

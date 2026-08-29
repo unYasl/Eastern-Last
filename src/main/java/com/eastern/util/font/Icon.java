@@ -1,5 +1,6 @@
 package com.eastern.util.font;
 
+// 图标字体里的字符常量表，界面上所有小图标都从这取
 public class Icon {
     public static final String PERSON = "\ue7fd";
     public static final String GROUPS = "\ue7ef";
@@ -17,4 +18,18 @@ public class Icon {
     public static final String PUBLIC = "\ue80b";
     public static final String STORE = "\ue8c9";
     public static final String BUG_REPORT = "\ue868";
+
+    public static final String SEARCH = "\ue8b6";
+    public static final String SAVE = "\ue161";
+    public static final String FILE_DOWNLOAD = "\ue2c0";
+    public static final String DELETE = "\ue872";
+    public static final String FOLDER_OPEN = "\ue2c8";
+    public static final String REFRESH = "\ue5d5";
+    public static final String EXPAND_MORE = "\ue5cf";
+
+    public static final String NAVEN_RESIZE = "\ue904";
+    public static final String NAVEN_SWORD = "\ue903";
+    public static final String NAVEN_RUNNING = "\ue902";
+    public static final String NAVEN_EYE = "\ue901";
+    public static final String NAVEN_OTHER = "\ue900";
 }

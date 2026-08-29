@@ -10,6 +10,8 @@ import com.eastern.module.impl.combat.Aura;
 import com.eastern.module.value.impl.BoolValue;
 import com.eastern.module.value.impl.NumberValue;
 
+// 攻击后保持冲刺不掉速，1.9+ 打人会取消冲刺，这里绕回去
+///没啥卵用，Remix遗留产物
 public class KeepSprint extends Module {
     public final BoolValue keepSprint = new BoolValue("Keep Sprint", true);
     public final NumberValue motion = new NumberValue("Motion", 1.0, 0.0, 1.0, 0.1);

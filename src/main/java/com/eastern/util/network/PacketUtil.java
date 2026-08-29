@@ -11,6 +11,7 @@ import net.minecraft.network.packet.Packet;
 
 import java.util.ArrayList;
 
+// 发包/收包统一入口，NoEvent 系列会把包记进 packets 再发，拦截过滤就靠这个列表
 @UtilityClass
 public class PacketUtil implements IMinecraft {
     @Getter
@@ -23,6 +24,7 @@ public class PacketUtil implements IMinecraft {
     }
 
     public void sendPacketNoEvent(Packet<?> packet) {
+        // 包先记进列表供事件系统统一过滤，想绕过拦截就直接走 sendPacket
         packets.add(packet);
         sendPacket(packet);
     }

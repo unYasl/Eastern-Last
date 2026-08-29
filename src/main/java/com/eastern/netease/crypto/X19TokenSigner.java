@@ -5,17 +5,8 @@ import java.security.MessageDigest;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * X19 网关请求签名（Nirvana.WPFLauncher.Utils TokenUtil 1:1 移植）。
- * <p>
- * 算法（盐 "0eGsBkhl"）：
- * 1. md5 = MD5( md5hex(userToken) + body + "0eGsBkhl" + path )
- * 2. bin = md5hex 每字符转 8 位二进制串
- * 3. rotated = bin[6:] + bin[:6]
- * 4. 对 md5 的 ASCII 字节：每 8 位一组按位组装成 byte，与 md5 字节 XOR（最多前 16 组）
- * 5. token = base64(前 12 字节) + "1"，'+'→'m'，'/'→'o'
- * 请求头：user-id / user-token
- */
+
+// 给 X19 HTTP 请求生成 user-id/user-token 签名头：MD5 拼接→二进制旋转→异或，纯魔改算法别乱动
 public final class X19TokenSigner {
 
     private static final byte[] SALT = "0eGsBkhl".getBytes(StandardCharsets.UTF_8);
@@ -24,7 +15,7 @@ public final class X19TokenSigner {
     private X19TokenSigner() {
     }
 
-    /** 生成请求头（TokenUtil.Compute(path, body, userId, userToken)） */
+
     public static Map<String, String> sign(String requestPath, String body, String userId, String userToken) {
         String path = requestPath.startsWith("/") ? requestPath : "/" + requestPath;
 
@@ -55,7 +46,7 @@ public final class X19TokenSigner {
         return headers;
     }
 
-    /** 无登录态签名（token: false 的接口） */
+
     public static Map<String, String> signAnonymous(String requestPath, String body) {
         return sign(requestPath, body, "", "");
     }

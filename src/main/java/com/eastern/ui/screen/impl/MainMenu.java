@@ -12,7 +12,7 @@ import net.minecraft.client.gui.screen.world.SelectWorldScreen;
 import net.minecraft.util.Identifier;
 
 public class MainMenu extends AbstractScreen {
-  //  private static final Identifier LOGO = Identifier.of("eastern", "textures/mainmenu/eastern.png");
+
 
     public MainMenu() {
         super("Main Menu");
@@ -51,6 +51,6 @@ public class MainMenu extends AbstractScreen {
     protected void renderScreen(DrawContext context, int mouseX, int mouseY, float delta) {
         float logoX = (this.width - 80) / 2f;
         float logoY = this.centerY - 80;
-       // Render2D.drawTexture(context, logoX, logoY, 80, 80);
+
     }
 }

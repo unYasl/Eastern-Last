@@ -7,13 +7,14 @@ import java.util.List;
 import java.util.function.Supplier;
 
 @Getter
+// 一组开关打包成一个值，ClickGui 里展开成多个勾选框
 public final class MultiBoolValue extends Value {
     private final List<BoolValue> values;
 
     public MultiBoolValue(String name, Supplier<Boolean> visible, BoolValue... values) {
         super(name, visible);
         this.values = List.of(values);
-        // 子项 visible 联动组（样式切换时整组隐藏，UI 展开子项后无需逐项判断）
+
         for (BoolValue v : values) v.setVisible(visible);
     }
 

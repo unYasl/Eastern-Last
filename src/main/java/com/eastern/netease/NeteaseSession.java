@@ -20,46 +20,26 @@ import java.util.concurrent.CompletableFuture;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * 网易/4399 登录会话（内置 NEL，2026-08 实测校准版）。
- * <p>
- * 4399 侧（PowerShellLogin 子进程，.NET 栈过 202 风控）：
- * 1. GET  ptlogin loginFrame.do → 初始 cookie【风控关键】
- * 2. POST ptlogin login.do（明文 popup 表单）→ checkKidLoginUserCookie → sdk/info
- * 3. 返回 4399 uid/token/username/time
- * <p>
- * 网易侧（Java HttpClient，X19 API 无 4399 风控）：
- * 4. GenerateSAuth → mgbsdk uni_sauth → X19 /login-otp → /authentication-otp
- * 5. 保存真实 userId/token（供 X19 签名 + Yggdrasil join 使用）
- * <p>
- * 会话持久化：Eastern/netease/session.json
- */
+
 public final class NeteaseSession {
 
     private static final Gson GSON = new Gson();
 
-    /**
-     * 4399 ptlogin 202 风控结论（2026-08 实测矩阵）：
-     * - Java JSSE 直发 login.do：202（无论带头/cookie/HTTP1.1）
-     * - curl(Schannel) + 初始 cookie：202
-     * - .NET HttpWebRequest（PowerShell Invoke-WebRequest）+ loginFrame 初始 cookie：通过
-     * - sdk/info 的 rand_time 必须用 checkKid 返回 URL 的数字值（"$randTime" 字面量会 10003）
-     * 因此 4399 侧请求全部走 PowerShellLogin 子进程，X19/网易 API 仍走 Java HttpClient。
-     */
 
-    /** X19 核心认证域名（NPFLauncher X19Extensions.Core） */
+
+
     private static final String X19_CORE = "https://x19obtcore.nie.netease.com:8443";
-    /** mgbsdk 统一会话（MgbSdk） */
+
     private static final String MGBSDK = "https://mgbsdk.matrix.netease.com";
 
-    /** X19 客户端版本号缓存（X19.GameVersion） */
+
     private static volatile String cachedGameVersion;
 
     private static volatile State state = new State();
     private static final File SESSION_FILE = new File(
             MinecraftClient.getInstance().runDirectory, Eastern.name + "/netease/session.json");
 
-    /** 登录专用线程池（阻塞 IO：PS 子进程 + X19 core 认证）。 */
+
     private static final java.util.concurrent.ExecutorService LOGIN_EXECUTOR =
             java.util.concurrent.Executors.newCachedThreadPool(r -> {
                 Thread t = new Thread(r, "Eastern-Netease-Login");
@@ -67,7 +47,7 @@ public final class NeteaseSession {
                 return t;
             });
 
-    /** PowerShellLogin 共用登录线程池。 */
+
     static java.util.concurrent.ExecutorService loginExecutor() {
         return LOGIN_EXECUTOR;
     }
@@ -120,7 +100,7 @@ public final class NeteaseSession {
         if (SESSION_FILE.exists()) SESSION_FILE.delete();
     }
 
-    /** 手动导入 token（从其他工具提取的 userId/token） */
+
     public static synchronized void importToken(String userId, String token, String username) {
         state.userId = userId.trim();
         state.token = token.trim();
@@ -129,21 +109,7 @@ public final class NeteaseSession {
         save();
     }
 
-    /**
-     * 4399 账号密码登录（内置 NEL 完整链路，手动验证码版）。
-     * <p>
-     * 链路（2026-08 校准，过 202 风控）：
-     * 1. UI 拉验证码（PowerShellLogin.init：loginFrame cookie + captcha 图）
-     * 2. PowerShellLogin.login（PS 子进程发 login.do → checkKid → sdk/info，
-     *    .NET HttpWebRequest 栈过风控）→ 4399 uid/token/username
-     * 3. GenerateSAuth → mgbsdk uni_sauth → X19 /login-otp
-     *    → X19 /authentication-otp（加密）→ 真实 userId/token
-     * <p>
-     * 验证码错误时由 UI 层换新图让用户重输（PS 返回 4399 的业务错误提示）。
-     *
-     * @param captchaId 验证码标识（校验用：必须与 UI 展示图片时同一个 id）
-     * @param captcha   用户根据图片手动输入的验证码
-     */
+
     public static CompletableFuture<State> login4399(String username, String password,
                                                      String captchaId, String captcha) {
         return CompletableFuture.supplyAsync(() -> {
@@ -157,10 +123,10 @@ public final class NeteaseSession {
         }, LOGIN_EXECUTOR);
     }
 
-    /** 单次登录尝试（PS 桥接 + Java 侧 X19 认证）。 */
+
     private static State doLogin4399(String username, String password,
                                      String captchaId, String captcha) throws Exception {
-        // ===== 1-3. PS 子进程：login.do → checkKid → sdk/info（.NET 栈过 202 风控） =====
+
         PowerShellLogin.Credential cred = PowerShellLogin.login(username, password, captcha).join();
         String sdkUid = cred.uid;
         String sdkToken = cred.token;
@@ -169,13 +135,13 @@ public final class NeteaseSession {
                 ? String.valueOf(System.currentTimeMillis()) : cred.time;
         Eastern.logger.info("[4399] ptlogin ok: uid={} username={}", sdkUid, sdkUsername);
 
-        // Java HttpClient（X19/网易 API 无 4399 风控）
+
         HttpClient client = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(10))
                 .followRedirects(HttpClient.Redirect.NORMAL)
                 .build();
 
-        // 4. GenerateSAuth（MgbSdk.GenerateSAuth 1:1，字段名 = EntityMgbSdkSAuthJson.JsonProperty，snake_case）
+
         String guid = java.util.UUID.randomUUID().toString().replace("-", "");
         JsonObject sauth = new JsonObject();
         sauth.addProperty("aim_info", "{\"aim\":\"127.0.0.1\",\"tz\":\"+0800\",\"tzid\":\"\",\"country\":\"CN\"}");
@@ -197,7 +163,7 @@ public final class NeteaseSession {
         sauth.addProperty("userid", sdkUsername);
         String sauthJson = GSON.toJson(sauth);
 
-        // 5. mgbsdk uni_sauth（LoginChannel != "netease" 时必须先注册会话）
+
         HttpRequest sauthReq = HttpRequest.newBuilder()
                 .uri(URI.create(MGBSDK + "/x19/sdk/uni_sauth"))
                 .timeout(Duration.ofSeconds(15))
@@ -212,7 +178,7 @@ public final class NeteaseSession {
             throw new RuntimeException("网易会话注册失败: " + msg);
         }
 
-        // 6. X19 /login-otp（Core 无签名）→ {aid, otp_token}（字段名 = EntityLoginOtp.JsonProperty）
+
         JsonObject otpReqObj = new JsonObject();
         otpReqObj.addProperty("sauth_json", sauthJson);
         JsonObject loginOtp = x19CorePost(client, "/login-otp", otpReqObj.toString().getBytes(StandardCharsets.UTF_8));
@@ -220,7 +186,7 @@ public final class NeteaseSession {
         String aid = otpEntity.get("aid").getAsString();
         String otpToken = otpEntity.get("otp_token").getAsString();
 
-        // 7. X19 /authentication-otp（HttpEncrypt 加密请求体；字段名 = EntityAuthenticationData.JsonProperty）
+
         String gameVersion = getGameVersion();
         String disk = String.format("%04X", (int) (Math.random() * 0xFFFF));
         JsonObject saData = new JsonObject();
@@ -274,9 +240,10 @@ public final class NeteaseSession {
         byte[] encrypted = com.eastern.netease.crypto.HttpCipher.encrypt(
                 authData.toString().getBytes(StandardCharsets.UTF_8));
         byte[] respBytes = x19CorePostRaw(client, "/authentication-otp", encrypted);
+        // 认证响应是 HttpCipher 加密的；解密失败多半是钥匙对不上
         byte[] decrypted = com.eastern.netease.crypto.HttpCipher.decrypt(respBytes);
         if (decrypted == null) {
-            // 诊断：响应可能是明文错误 JSON（如登录态失效），直接透出给 UI
+
             String raw = new String(respBytes, StandardCharsets.UTF_8);
             Eastern.logger.error("[X19] auth decrypt failed: len={} head-hex={} text={}",
                     respBytes.length, bytesHex(respBytes, 48),
@@ -308,7 +275,7 @@ public final class NeteaseSession {
             throw new RuntimeException("网易认证返回无效凭证");
         }
 
-        // 8. 保存会话（这才是进服用的 userId/token）
+
         synchronized (NeteaseSession.class) {
             state.userId = realUserId;
             state.token = realToken;
@@ -320,7 +287,7 @@ public final class NeteaseSession {
         return state;
     }
 
-    /** 随机 MAC（StringGenerator.GenerateRandomMacAddress：本地管理位，大写冒号分隔）。 */
+
     private static String randomMacAddress() {
         java.security.SecureRandom random = new java.security.SecureRandom();
         byte[] mac = new byte[6];
@@ -334,7 +301,7 @@ public final class NeteaseSession {
         return sb.toString();
     }
 
-    /** 随机 CPU 型号（Tools.GetRandomCpuType 同款列表 + 后缀）。 */
+
     private static String randomCpuType() {
         String[] modes = {"", "H", "F", "K", "KF"};
         String[] cpus = {
@@ -348,14 +315,14 @@ public final class NeteaseSession {
         return cpus[random.nextInt(cpus.length)] + modes[random.nextInt(modes.length)];
     }
 
-    /** 随机内存大小（Tools.GetRandomRamSize：4/6/8/16 GB 的字节数字符串）。 */
+
     private static String randomRamSize() {
         int[] sizes = {4, 6, 8, 16};
         long ram = 1024L * 1024L * 1024L;
         return String.valueOf(sizes[new java.util.Random().nextInt(sizes.length)] * ram);
     }
 
-    /** X19 Core 匿名签名 JSON POST，返回解析后的响应（校验 code=0）。 */
+
     private static JsonObject x19CorePost(HttpClient client, String path, byte[] body) throws Exception {
         byte[] raw = x19CorePostRaw(client, path, body);
         JsonObject obj = JsonParser.parseString(new String(raw, StandardCharsets.UTF_8)).getAsJsonObject();
@@ -368,7 +335,7 @@ public final class NeteaseSession {
     }
 
     private static byte[] x19CorePostRaw(HttpClient client, String path, byte[] body) throws Exception {
-        // X19Extensions.Core 构造为 token=false：Core 接口（login-otp/authentication-otp）不带签名头
+
         HttpRequest.Builder rb = HttpRequest.newBuilder()
                 .uri(URI.create(X19_CORE + path))
                 .timeout(Duration.ofSeconds(15))
@@ -382,7 +349,7 @@ public final class NeteaseSession {
         return resp.body();
     }
 
-    /** X19.GameVersion（patchlist 解析，带缓存）。 */
+
     private static String getGameVersion() {
         String v = cachedGameVersion;
         if (v != null) return v;
@@ -395,7 +362,7 @@ public final class NeteaseSession {
         return v;
     }
 
-    /** 字节转十六进制（诊断日志用，最多 max 字节）。 */
+
     private static String bytesHex(byte[] data, int max) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < Math.min(max, data.length); i++) {
@@ -404,7 +371,7 @@ public final class NeteaseSession {
         return sb.toString();
     }
 
-    /** authId（Yggdrasil join 用） */
+
     public static int authId() {
         return Skip32Cipher.computeAuthId(Integer.parseInt(state.userId));
     }

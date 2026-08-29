@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+// 窗口层钩子：每帧换缓冲时跑 Skia 渲染，窗口标题也强制改成 Eastern
 @Mixin(Window.class)
 public class MixinWindow {
 

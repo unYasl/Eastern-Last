@@ -8,6 +8,7 @@ import net.minecraft.network.packet.c2s.common.KeepAliveC2SPacket;
 import net.minecraft.network.packet.c2s.play.ChatMessageC2SPacket;
 import net.minecraft.network.packet.c2s.play.CommandExecutionC2SPacket;
 
+// 范围卡顿：限定距离内吞发送包，效果跟 FakeLag 一样但能按距离条件触发
 public final class LagRangePackets extends SubCore {
 
     @Override

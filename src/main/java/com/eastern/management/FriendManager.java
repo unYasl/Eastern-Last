@@ -5,6 +5,7 @@ import lombok.Getter;
 
 import java.util.concurrent.CopyOnWriteArrayList;
 
+// 好友名单，Aura 之类的模块判断"这人能不能打"就查它
 public class FriendManager implements IMinecraft {
     @Getter
     private static final CopyOnWriteArrayList<String> friends = new CopyOnWriteArrayList<>();

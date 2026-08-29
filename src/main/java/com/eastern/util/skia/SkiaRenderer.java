@@ -13,6 +13,7 @@ import org.slf4j.LoggerFactory;
 import java.awt.Color;
 import java.util.function.Consumer;
 
+// Skia 离屏渲染核心：所有 UI 先画到这张 GL surface 上，再整体贴回屏幕
 public class SkiaRenderer {
     private static final Logger LOGGER = LoggerFactory.getLogger("SkiaRenderer");
     private static DirectContext context;
@@ -153,10 +154,7 @@ public class SkiaRenderer {
         }
     }
 
-    /**
-     * 四角 squircle（超椭圆/连续圆角矩形，Nitro SkiaRenderEngine.drawSquircle 等价）。
-     * 曲线系数与 drawTopRoundedSquircle/drawBottomRoundedSquircle 一致（iOS 连续圆角）。
-     */
+
     public static void drawSquircle(Canvas canvas, float x, float y, float w, float h, float r, int color) {
         try (Path p = squirclePath(x, y, w, h, r); Paint paint = new Paint()) {
             paint.setAntiAlias(true);
@@ -165,7 +163,7 @@ public class SkiaRenderer {
         }
     }
 
-    /** 四角 squircle + Paint 定制（阴影/发光等，Nitro drawSquircle(x,y,w,h,r,color,paintConsumer) 等价） */
+
     public static void drawSquircle(Canvas canvas, float x, float y, float w, float h, float r, int color,
                                     java.util.function.Consumer<Paint> paintCustomizer) {
         try (Path p = squirclePath(x, y, w, h, r); Paint paint = new Paint()) {
@@ -176,32 +174,32 @@ public class SkiaRenderer {
         }
     }
 
-    /** 构建 squircle Path（调用方负责 close；r 上限 = min(w,h)/3.2） */
+
     public static Path squirclePath(float x, float y, float w, float h, float r) {
         r = Math.min(w / 3.2f, Math.min(h / 3.2f, r));
         try (PathBuilder pb = new PathBuilder()) {
-            // 左边
+
             pb.moveTo(x, y + 1.6f * r);
             pb.lineTo(x, y + h - 1.6f * r);
-            // 左下角
+
             pb.cubicTo(x, y + h - 1.04f * r, x, y + h - 0.76f * r, x + 0.109f * r, y + h - 0.546f * r);
             pb.cubicTo(x + 0.205f * r, y + h - 0.358f * r, x + 0.358f * r, y + h - 0.205f * r, x + 0.546f * r, y + h - 0.109f * r);
             pb.cubicTo(x + 0.76f * r, y + h, x + 1.04f * r, y + h, x + 1.6f * r, y + h);
-            // 下边
+
             pb.lineTo(x + w - 1.6f * r, y + h);
-            // 右下角
+
             pb.cubicTo(x + w - 1.04f * r, y + h, x + w - 0.76f * r, y + h, x + w - 0.546f * r, y + h - 0.109f * r);
             pb.cubicTo(x + w - 0.358f * r, y + h - 0.205f * r, x + w - 0.205f * r, y + h - 0.358f * r, x + w - 0.109f * r, y + h - 0.546f * r);
             pb.cubicTo(x + w, y + h - 0.76f * r, x + w, y + h - 1.04f * r, x + w, y + h - 1.6f * r);
-            // 右边
+
             pb.lineTo(x + w, y + 1.6f * r);
-            // 右上角
+
             pb.cubicTo(x + w, y + 1.04f * r, x + w, y + 0.76f * r, x + w - 0.109f * r, y + 0.546f * r);
             pb.cubicTo(x + w - 0.205f * r, y + 0.358f * r, x + w - 0.358f * r, y + 0.205f * r, x + w - 0.546f * r, y + 0.109f * r);
             pb.cubicTo(x + w - 0.76f * r, y, x + w - 1.04f * r, y, x + w - 1.6f * r, y);
-            // 上边
+
             pb.lineTo(x + 1.6f * r, y);
-            // 左上角
+
             pb.cubicTo(x + 1.04f * r, y, x + 0.76f * r, y, x + 0.546f * r, y + 0.109f * r);
             pb.cubicTo(x + 0.358f * r, y + 0.205f * r, x + 0.205f * r, y + 0.358f * r, x + 0.109f * r, y + 0.546f * r);
             pb.cubicTo(x, y + 0.76f * r, x, y + 1.04f * r, x, y + 1.6f * r);
@@ -210,7 +208,7 @@ public class SkiaRenderer {
         }
     }
 
-    /** squircle clip（Nitro Watermark Anby clipPath(drawSquircle(...)) 用法等价） */
+
     public static void clipSquircle(Canvas canvas, float x, float y, float w, float h, float r, ClipMode mode) {
         try (Path p = squirclePath(x, y, w, h, r)) {
             canvas.clipPath(p, mode, true);
@@ -251,11 +249,7 @@ public class SkiaRenderer {
         clipRRect(canvas, x, y, w, h, r, mode, true);
     }
 
-    /**
-     * @param antialias AA clip。注意：AA clip + ImageFilter（柔影挖空等）会走离屏合成，
-     *                  在挖空边缘产生 1px 白色亮边（fringe）——阴影光晕用途必须传 false
-     *                  （光晕本身经过模糊，关 AA 无可见差异）。
-     */
+
     public static void clipRRect(Canvas canvas, float x, float y, float w, float h, float r, ClipMode mode, boolean antialias) {
         try (PathBuilder pb = new PathBuilder(); Path path = pb.addRRect(RRect.makeXYWH(x, y, w, h, r)).build()) {
             canvas.clipPath(path, mode, antialias);

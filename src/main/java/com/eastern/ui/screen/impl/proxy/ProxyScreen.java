@@ -12,6 +12,7 @@ import org.lwjgl.glfw.GLFW;
 
 import java.awt.*;
 
+// 设置连接代理的界面，结果存在静态 Proxy 里全局生效
 public class ProxyScreen extends AbstractScreen {
     private final Screen parent;
     private AdaptiveTextBox ipBox;

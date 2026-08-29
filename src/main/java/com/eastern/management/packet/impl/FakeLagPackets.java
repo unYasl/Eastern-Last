@@ -8,6 +8,7 @@ import net.minecraft.network.packet.c2s.common.KeepAliveC2SPacket;
 import net.minecraft.network.packet.c2s.play.ChatMessageC2SPacket;
 import net.minecraft.network.packet.c2s.play.CommandExecutionC2SPacket;
 
+// 假卡顿：吞发送包制造 lag 感，聊天/KeepAlive 不拦免得被服务器踢
 public final class FakeLagPackets extends SubCore {
 
     @Override

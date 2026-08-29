@@ -19,6 +19,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
 
+// 实体筛选逻辑：打不打这个实体（bot/队友/朋友/隐身）都在这里判断
 @UtilityClass
 public class EntityUtil implements IMinecraft {
 

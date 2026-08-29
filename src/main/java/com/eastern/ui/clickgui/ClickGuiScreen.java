@@ -29,6 +29,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+///Tanks Makise Client
+/// Skid by Yasl
+
+// 经典 Makise 风 ClickGUI 主屏：面板可拖拽并记忆位置，右下角是 HUD 编辑入口
 public class ClickGuiScreen extends Screen implements IMinecraft {
     private static final float DESIGN_BTN_SIZE = 40f;
     private static final float DESIGN_BTN_MARGIN = 8f;
@@ -87,6 +91,8 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
         savePanelLayout();
         ClickGui clickGui = (ClickGui) instance.getModuleManager().getModule(ClickGui.class);
         if (clickGui != null) clickGui.setEnabled(false);
+
+        instance.getConfigManager().saveAll();
     }
 
     public boolean isClosing() {

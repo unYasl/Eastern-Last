@@ -23,15 +23,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * 帧混合 / 累积动态模糊（移植自 PVPUtils FrameBlendingManager）
- *
- * yarn 1.21.11 使用 FrameGraph 渲染架构，原版的 PostPass.Input 采样器替换机制已不存在，
- * 这里改用「自定义 FramebufferSet + 自定义外部 target id」把历史帧注入到 shader 采样器：
- * - post_effect json 中采样器 target 指向 eastern:sampleN / eastern:prev（自定义 id）
- * - loadPostEffect 时把这些 id 注册为 externalTargets
- * - 渲染时用 FrameGraphBuilder 构建 handle 并通过 FramebufferSet 提供历史帧
- */
+
+// 帧混合算法：历史帧缓存 12 张，按刷新率/帧时间加权合成
 public final class FrameBlendingManager implements IMinecraft {
     private static final int FRAME_BLEND_UBO_SIZE = 64;
     private static final int ACCUM_UBO_SIZE = 16;
@@ -239,9 +232,7 @@ public final class FrameBlendingManager implements IMinecraft {
         return (float) (1.0 - Math.pow(0.5, strength / 3.0));
     }
 
-    /**
-     * 用 FrameGraphBuilder 渲染后处理，并通过自定义 FramebufferSet 注入历史帧采样器
-     */
+
     private static void renderWithInjection(PostEffectProcessor chain, Framebuffer output, Map<Identifier, Handle<Framebuffer>> inject, ObjectAllocator allocator) {
         FrameGraphBuilder builder = new FrameGraphBuilder();
         Handle<Framebuffer> mainHandle = builder.createObjectNode("main", output);
@@ -259,9 +250,7 @@ public final class FrameBlendingManager implements IMinecraft {
         return builder.createObjectNode("history", framebuffer);
     }
 
-    /**
-     * 自定义 FramebufferSet：支持多个 target 注入（原版 singleton 只能提供 main）
-     */
+
     private static final class MultiFramebufferSet implements PostEffectProcessor.FramebufferSet {
         private final Map<Identifier, Handle<Framebuffer>> handles = new HashMap<>();
 

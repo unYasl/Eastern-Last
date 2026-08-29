@@ -8,10 +8,8 @@ import net.minecraft.util.Formatting;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * 好友命令（参考 LiquidBounce CommandFriend）：
- * .friend add <name> / remove <name> / list / clear
- */
+
+// .friend：好友名单的增删查清
 public final class FriendCommand extends Command {
 
     public FriendCommand() {

@@ -5,15 +5,11 @@ import io.github.humbleui.types.RRect;
 
 import java.awt.Color;
 
-/**
- * Nitro ui/api/scroll/ScrollComponent.java 1:1。
- * <p>
- * SimpleAnimation（Nitro util）语义：每帧 value += (target - value) / speed —— 这里内联实现。
- */
+
 public class NitroScroll {
 
     public float target, scroll, max = 25;
-    /** SimpleAnimation speed = 20 */
+
     private float animValue;
     public boolean scrollingIsAllowed;
 
@@ -37,7 +33,7 @@ public class NitroScroll {
         float scrollY = y + maxHeight * percentage - scrollBarHeight * percentage;
 
         NitroGuiUtil.renderShadow(canvas, x, scrollY, 1, scrollBarHeight, 1f, 4);
-        // SkiaRenderEngine.drawRoundRect(x, scrollY, 1, scrollBarHeight, 1f, new Color(220,220,220,60))
+
         try (io.github.humbleui.skija.Paint paint = new io.github.humbleui.skija.Paint()) {
             paint.setAntiAlias(true);
             paint.setColor(new Color(220, 220, 220, 60).getRGB());
@@ -46,7 +42,7 @@ public class NitroScroll {
     }
 
     public void animate() {
-        animValue += (target - animValue) / 20f;   // SimpleAnimation.setAnimation(target, 20)
+        animValue += (target - animValue) / 20f;
         scroll = animValue;
     }
 

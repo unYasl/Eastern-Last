@@ -16,6 +16,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Optional;
 import java.util.function.Predicate;
 
+// 手写射线检测：给个角度就算出打没打中方块、命中哪个面
 public final class ClientRayTraceUtil {
     private static final double EPSILON = 1.0E-7D;
     public static Vec3d eyePos = null;
@@ -273,12 +274,7 @@ public final class ClientRayTraceUtil {
         return true;
     }
 
-    /**
-     * 指定眼位 + 穿墙开关版本（Aura 攻击校验用）：
-     * eye 应传上一 flying 发送的眼位（Grim InteractionData 记录值，与 Reach 校验一致）；
-     * checkOcclusion=false 时跳过方块遮挡（穿墙 wallRange 射线）。
-     * slab 无 margin 求交：射线精确穿目标盒才命中 ⇒ Grim Hitboxes 校验盒（扩仅~0.0305）必命中。
-     */
+
     public static boolean overBox(float yawDeg, float pitchDeg, Vec3d eye, double range, Box box, boolean checkOcclusion) {
         if (box == null || eye == null) return false;
 

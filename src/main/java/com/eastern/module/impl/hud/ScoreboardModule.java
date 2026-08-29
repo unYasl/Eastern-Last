@@ -22,46 +22,210 @@ import net.minecraft.scoreboard.number.StyledNumberFormat;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
-/**
- * Scoreboard —— Nitro ui/widget/impl/Scoreboard.java 1:1 移植（新模块）。
- * <p>
- * 【Nitro 原版行为】
- * - ScoreboardRenderEvent cancel（Eastern 落地：MixinInGameHud.renderScoreboardSidebar cancel + receiveObjective）
- * - 条目：getScoreboardEntries(objective) 过滤 hidden，排序 limit 15；
- *   text = Team.decorateName(team, name)，score = formatted(numberFormat)
- * - 宽 = max(标题宽, max(名宽 + ": "宽 + 分数宽)) + 20；行高 10；总高 = 条数×10 + 10
- * - squircle r5 BG_COLOR 背景（前置 blur 5）；Shadow = drawSquircle SHADOW_COLOR + DropShadowOnly(0,0,7,7)
- *   （原版 Gradient 分支已被注释，1:1 保留 Dark 实现）
- * - 标题居中 (x + w/2 - tw/2, y+5)；行文字 (x+5, entryY-5)（cap-top 语义）
- * - Red Numbers：分数右对齐 (x + w - sw - 5)
- * <p>
- * Nitro NameProtect.getName —— Eastern 无该模块，直接用原文本（1:1 差异已注释）。
- * 字号 ×0.5（SkiaFontRenderer 语义）；cap-top → baseline = capTop + capHeight。
- */
+
+// 侧边栏 HUD，计分板数据由 Mixin 喂进来，支持 § 颜色码和 hex 颜色
 public class ScoreboardModule extends HUDModule implements IMinecraft {
 
-    // ===== Nitro 设置（Scoreboard.java 1:1）=====
+
     public final BoolValue redNums = new BoolValue("Red Numbers", false);
     public final BoolValue blurValue = new BoolValue("Blur", true);
     public final BoolValue shadowValue = new BoolValue("Shadow", true);
-    /** Nitro Shadow Mode（"Gradient"|"Dark"，默认 Dark；Gradient 分支原版已注释 → 渲染同 Dark） */
+
     public final ModeValue shadowMode = new ModeValue("Shadow Mode", "Dark", () -> shadowValue.getValue(), "Gradient", "Dark");
 
-    // ===== Nitro 几何 =====
-    private static final float LINE_H = 10f;      // Nitro lineHeight = 10
-    private static final float PAD_X = 10f;       // Nitro width = maxWidth + 10 + 10
-    private static final float TOP_PAD = 10f;     // Nitro totalHeight = entries*10 + 10
-    private static final float RADIUS = 5f;       // Nitro squircle r = 5
-    private static final float FONT_SIZE = 18f * 0.5f;   // FontSet.MISANS 18 → 9px
-    private static final int WHITE = 0xFFFFFFFF;
-    private static final float BLUR_R = 5f;   // Nitro blur 5
 
-    /** 行数据（Nitro record ScoreboardEntry 同构） */
+    private static final float LINE_H = 10f;
+    private static final float PAD_X = 10f;
+    private static final float TOP_PAD = 10f;
+    private static final float RADIUS = 5f;
+    private static final float FONT_SIZE = 18f * 0.5f;
+    private static final int WHITE = 0xFFFFFFFF;
+    private static final float BLUR_R = 5f;
+
+
     private record Row(String name, String score, float scoreWidth) {}
 
-    /** mixin 转交的当前 objective（Nitro onRenderScoreboard setObjective 语义；500ms 无更新视为失效） */
+
+    private static final Map<Character, Integer> MC_COLORS = Map.ofEntries(
+            Map.entry('0', 0xFF000000), Map.entry('1', 0xFF0000AA), Map.entry('2', 0xFF00AA00),
+            Map.entry('3', 0xFF00AAAA), Map.entry('4', 0xFFAA0000), Map.entry('5', 0xFFAA00AA),
+            Map.entry('6', 0xFFFFAA00), Map.entry('7', 0xFFAAAAAA), Map.entry('8', 0xFF555555),
+            Map.entry('9', 0xFF5555FF), Map.entry('a', 0xFF55FF55), Map.entry('b', 0xFF55FFFF),
+            Map.entry('c', 0xFFFF5555), Map.entry('d', 0xFFFF55FF), Map.entry('e', 0xFFFFFF55),
+            Map.entry('f', 0xFFFFFFFF));
+
+
+    private static void drawColoredString(Canvas canvas, String text, float x, float baseline,
+                                          io.github.humbleui.skija.Font font, int defaultColor) {
+
+        io.github.humbleui.skija.Font symbolFont = SkiaFontManager.getFont("segoe-symbol", font.getSize());
+        io.github.humbleui.skija.Typeface mainTf = SkiaFontManager.get("nitro-misans");
+        io.github.humbleui.skija.Typeface symTf = SkiaFontManager.get("segoe-symbol");
+        boolean canFallback = symbolFont != null && symTf != null && mainTf != null;
+
+        int color = defaultColor;
+        float cx = x;
+        StringBuilder seg = new StringBuilder();
+        int i = 0;
+        while (i < text.length()) {
+            char c = text.charAt(i);
+            if (c == '§' && i + 1 < text.length()) {
+                char code = Character.toLowerCase(text.charAt(i + 1));
+
+
+                if (code == 'x' && i + 13 < text.length()) {
+                    StringBuilder hex = new StringBuilder();
+                    boolean valid = true;
+                    for (int k = 0; k < 6; k++) {
+                        char a = text.charAt(i + 2 + k * 2);
+                        char b = text.charAt(i + 3 + k * 2);
+                        if (a != '§' || !isHexDigit(b)) {
+                            valid = false;
+                            break;
+                        }
+                        hex.append(b);
+                    }
+                    if (valid) {
+                        flushSegment(canvas, seg, cx, baseline, font, symbolFont, mainTf, symTf, canFallback, color);
+                        cx += segmentWidth(seg, font, symbolFont, mainTf, symTf, canFallback);
+                        seg.setLength(0);
+                        try {
+                            color = 0xFF000000 | Integer.parseInt(hex.toString(), 16);
+                        } catch (NumberFormatException ignored) {
+                        }
+                        i += 14;
+                        continue;
+                    }
+                }
+
+
+                if (!seg.isEmpty()) {
+                    flushSegment(canvas, seg, cx, baseline, font, symbolFont, mainTf, symTf, canFallback, color);
+                    cx += segmentWidth(seg, font, symbolFont, mainTf, symTf, canFallback);
+                    seg.setLength(0);
+                }
+                Integer newColor = MC_COLORS.get(code);
+                if (newColor != null) color = newColor;
+                else if (code == 'r') color = defaultColor;
+
+                i += 2;
+            } else {
+                seg.append(c);
+                i++;
+            }
+        }
+        if (!seg.isEmpty()) {
+            flushSegment(canvas, seg, cx, baseline, font, symbolFont, mainTf, symTf, canFallback, color);
+        }
+    }
+
+    private static boolean isHexDigit(char c) {
+        return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+    }
+
+
+    private static void flushSegment(Canvas canvas, StringBuilder seg, float x, float baseline,
+                                     io.github.humbleui.skija.Font font, io.github.humbleui.skija.Font symbolFont,
+                                     io.github.humbleui.skija.Typeface mainTf, io.github.humbleui.skija.Typeface symTf,
+                                     boolean canFallback, int color) {
+        if (seg.isEmpty()) return;
+        if (!canFallback) {
+            SkiaRenderer.drawString(canvas, seg.toString(), x, baseline, font, color);
+            return;
+        }
+        int i = 0;
+        float cx = x;
+        while (i < seg.length()) {
+            int cp = seg.codePointAt(i);
+            int charCount = Character.charCount(cp);
+            String ch = new String(Character.toChars(cp));
+            io.github.humbleui.skija.Font useFont = mainTf.getUTF32Glyph(cp) != 0
+                    ? font : symbolFont;
+            SkiaRenderer.drawString(canvas, ch, cx, baseline, useFont, color);
+            cx += SkiaRenderer.getStringWidth(ch, useFont);
+            i += charCount;
+        }
+    }
+
+
+    private static float segmentWidth(StringBuilder seg, io.github.humbleui.skija.Font font,
+                                      io.github.humbleui.skija.Font symbolFont,
+                                      io.github.humbleui.skija.Typeface mainTf,
+                                      io.github.humbleui.skija.Typeface symTf, boolean canFallback) {
+        if (seg.isEmpty()) return 0f;
+        if (!canFallback) return SkiaRenderer.getStringWidth(seg.toString(), font);
+        float w = 0f;
+        int i = 0;
+        while (i < seg.length()) {
+            int cp = seg.codePointAt(i);
+            String ch = new String(Character.toChars(cp));
+            io.github.humbleui.skija.Font useFont = mainTf.getUTF32Glyph(cp) != 0
+                    ? font : symbolFont;
+            w += SkiaRenderer.getStringWidth(ch, useFont);
+            i += Character.charCount(cp);
+        }
+        return w;
+    }
+
+
+    private static String stripCodes(String text) {
+        StringBuilder out = new StringBuilder();
+        int i = 0;
+        while (i < text.length()) {
+            char c = text.charAt(i);
+            if (c == '§' && i + 1 < text.length()) {
+                char code = Character.toLowerCase(text.charAt(i + 1));
+                if (code == 'x' && i + 13 < text.length()) {
+
+                    boolean valid = true;
+                    for (int k = 0; k < 6; k++) {
+                        char a = text.charAt(i + 2 + k * 2);
+                        char b = text.charAt(i + 3 + k * 2);
+                        if (a != '§' || !isHexDigit(b)) {
+                            valid = false;
+                            break;
+                        }
+                    }
+                    if (valid) {
+                        i += 14;
+                        continue;
+                    }
+                }
+                i += 2;
+            } else {
+                out.append(c);
+                i++;
+            }
+        }
+        return out.toString();
+    }
+
+
+    private static float measureText(String text, io.github.humbleui.skija.Font font) {
+        String plain = stripCodes(text);
+        io.github.humbleui.skija.Font symbolFont = SkiaFontManager.getFont("segoe-symbol", font.getSize());
+        io.github.humbleui.skija.Typeface mainTf = SkiaFontManager.get("nitro-misans");
+        io.github.humbleui.skija.Typeface symTf = SkiaFontManager.get("segoe-symbol");
+        if (symbolFont == null || symTf == null || mainTf == null) {
+            return SkiaRenderer.getStringWidth(plain, font);
+        }
+        float w = 0f;
+        int i = 0;
+        while (i < plain.length()) {
+            int cp = plain.codePointAt(i);
+            String ch = new String(Character.toChars(cp));
+            io.github.humbleui.skija.Font useFont = mainTf.getUTF32Glyph(cp) != 0
+                    ? font : symbolFont;
+            w += SkiaRenderer.getStringWidth(ch, useFont);
+            i += Character.charCount(cp);
+        }
+        return w;
+    }
+
+
     private static volatile ScoreboardObjective currentObjective;
     private static volatile long objectiveTime;
 
@@ -74,8 +238,28 @@ public class ScoreboardModule extends HUDModule implements IMinecraft {
 
     public ScoreboardModule() {
         super("Scoreboard", "Nitro Scoreboard widget: renders the sidebar with Skia.", 0.78f, 0.4f);
-        // Nitro 自带 Shadow/Blur 设置 → 隐藏基类通用设置
+
         baseSettingsVisible = () -> false;
+    }
+
+
+    private float opalAvoidOffset() {
+        ArrayListModule arrayList = instance.getModuleManager().getModule(ArrayListModule.class);
+        if (arrayList == null || !arrayList.isEnabled()
+                || !arrayList.style.is("Opal") || !arrayList.opalOffsetScoreboard.getValue()) {
+            return 0f;
+        }
+        if (mc.player == null || mc.getWindow() == null) return 0f;
+        float sw = mc.getWindow().getScaledWidth();
+        float sh = mc.getWindow().getScaledHeight();
+        boolean arrayRight = arrayList.getX(sw) >= sw / 2f;
+        boolean scoreRight = getX(sw) >= sw / 2f;
+        float arrayH = arrayList.getHudHeight();
+        if (arrayRight && scoreRight && arrayH > 1f
+                && getY(sh) >= arrayList.getY(sh) - arrayH) {
+            return arrayH;
+        }
+        return 0f;
     }
 
     @Override
@@ -88,7 +272,7 @@ public class ScoreboardModule extends HUDModule implements IMinecraft {
         EventBus.INSTANCE.unsubscribe(RenderSkiaEvent.class, renderListener);
     }
 
-    // ========== 行数据（Nitro render 数据流 1:1）==========
+
 
     private List<Row> buildRows() {
         ScoreboardObjective objective = currentObjective;
@@ -103,17 +287,17 @@ public class ScoreboardModule extends HUDModule implements IMinecraft {
             List<Row> out = new ArrayList<>();
             objective.getScoreboard().getScoreboardEntries(objective).stream()
                     .filter(entry -> !entry.hidden())
-                    .sorted((a, b) -> Integer.compare(b.value(), a.value()))   // MC SCOREBOARD_ENTRY_COMPARATOR（value 降序）
+                    .sorted((a, b) -> Integer.compare(b.value(), a.value()))
                     .limit(15L)
                     .forEach(entry -> {
-                        // Nitro: text = ClientInstance.textToString(Team.decorateName(team, name)) + NameProtect
+
                         Team team = scoreboard.getScoreHolderTeam(entry.owner());
                         String text = (team != null
                                 ? Team.decorateName(team, entry.name())
                                 : entry.name()).getString();
                         String score = entry.formatted(numberFormat).getString();
                         out.add(new Row(text, score,
-                                SkiaRenderer.getStringWidth(score, font)));
+                                measureText(score, font)));
                     });
             return out;
         } catch (Throwable t) {
@@ -121,19 +305,19 @@ public class ScoreboardModule extends HUDModule implements IMinecraft {
         }
     }
 
-    /** 标题（Nitro displayName，NameProtect 跳过） */
+
     private String displayName() {
         ScoreboardObjective objective = currentObjective;
         return objective != null ? objective.getDisplayName().getString() : "";
     }
 
-    /** 布局（宽/高） */
+
     private float computeWidth(List<Row> rows, io.github.humbleui.skija.Font font) {
-        float displayNameWidth = SkiaRenderer.getStringWidth(displayName(), font);
+        float displayNameWidth = measureText(displayName(), font);
         float maxWidth = displayNameWidth;
         float colonWidth = SkiaRenderer.getStringWidth(": ", font);
         for (Row row : rows) {
-            maxWidth = Math.max(maxWidth, SkiaRenderer.getStringWidth(row.name(), font)
+            maxWidth = Math.max(maxWidth, measureText(row.name(), font)
                     + (row.scoreWidth() > 0 ? colonWidth + row.scoreWidth() : 0f));
         }
         return maxWidth + PAD_X + PAD_X;
@@ -154,17 +338,27 @@ public class ScoreboardModule extends HUDModule implements IMinecraft {
         return (rows.size() * LINE_H + TOP_PAD) * getScale();
     }
 
-    // ========== 渲染 ==========
+
+    @Override
+    public float getDesignerTop(float screenH) {
+        return super.getDesignerTop(screenH) + opalAvoidOffset();
+    }
+
+
+    @Override
+    public void setPositionInScreen(float anchorX, float anchorY, float screenW, float screenH) {
+        float yNoOffset = anchorY - opalAvoidOffset();
+        setPositionRatio(
+                Math.max(0f, Math.min(1f, anchorX / screenW)),
+                Math.max(0f, Math.min(1f, (yNoOffset + getHudHeight()) / screenH)));
+    }
+
+
 
     private void onRender(RenderSkiaEvent event) {
         MinecraftClient client = event.client();
         if (client == null || client.getWindow() == null || client.player == null || client.world == null) return;
-        if (client.currentScreen instanceof com.eastern.ui.hud.HUDDesignerScreen) return;
-        if (client.currentScreen != null) {
-            if (!(client.currentScreen instanceof net.minecraft.client.gui.screen.ChatScreen)
-                    && !(client.currentScreen instanceof com.eastern.ui.clickgui.ClickGuiScreen)
-                    && !(client.currentScreen instanceof com.eastern.ui.oneconfig.OneConfigStyleGuiScreen)) return;
-        }
+        if (!isHudVisible(client)) return;
 
         List<Row> rows = buildRows();
         if (rows.isEmpty()) return;
@@ -177,9 +371,11 @@ public class ScoreboardModule extends HUDModule implements IMinecraft {
         float windowScale = (float) client.getWindow().getScaleFactor();
         float hudScale = getScale();
         float originX = getX(client.getWindow().getScaledWidth());
-        float originY = getY(client.getWindow().getScaledHeight());
 
-        // backdrop blur 快照（Skia 回调外做 GL；Nitro blur 5）
+
+        final float originY = getY(client.getWindow().getScaledHeight()) + opalAvoidOffset();
+
+
         Surface surface = SkiaRenderer.getSurface();
         Image backdrop = blurValue.getValue() && surface != null
                 ? BlurUtil.captureBackbuffer(surface.getWidth(), surface.getHeight()) : null;
@@ -189,7 +385,7 @@ public class ScoreboardModule extends HUDModule implements IMinecraft {
             canvas.scale(windowScale, windowScale);
             canvas.translate(originX, originY);
             canvas.scale(hudScale, hudScale);
-            // bottom-anchor：内容画 [-totalH, 0]（Nitro posY = 卡片顶 yTop）
+
             draw(canvas, -totalH, width, totalH, rows, font,
                     backdrop, surface != null ? surface.getWidth() : 0,
                     surface != null ? surface.getHeight() : 0);
@@ -201,7 +397,7 @@ public class ScoreboardModule extends HUDModule implements IMinecraft {
 
     private void draw(Canvas canvas, float yTop, float width, float totalH, List<Row> rows,
                       io.github.humbleui.skija.Font font, Image backdrop, int fbW, int fbH) {
-        // 1. blur（Nitro RenderUtil.blur(matrices, x, y, w, h, 5, 5, 1)）+ squircle 背景 r5 BG_COLOR
+
         canvas.save();
         SkiaRenderer.clipSquircle(canvas, 0f, yTop, width, totalH, RADIUS, ClipMode.INTERSECT);
         if (backdrop != null && fbW > 0 && fbH > 0) {
@@ -210,7 +406,7 @@ public class ScoreboardModule extends HUDModule implements IMinecraft {
         SkiaRenderer.drawSquircle(canvas, 0f, yTop, width, totalH, RADIUS, NitroTheme.BG_COLOR);
         canvas.restore();
 
-        // 2. Shadow（Nitro Dark 分支：drawSquircle SHADOW_COLOR + DropShadowOnly(0,0,7,7)）
+
         if (shadowValue.getValue()) {
             SkiaRenderer.drawSquircle(canvas, 0f, yTop, width, totalH, RADIUS, NitroTheme.SHADOW_COLOR,
                     paint -> paint.setImageFilter(ImageFilter.makeDropShadowOnly(0, 0, 7, 7, NitroTheme.SHADOW_COLOR)));
@@ -218,26 +414,26 @@ public class ScoreboardModule extends HUDModule implements IMinecraft {
 
         float capH = font.getMetrics().getCapHeight();
 
-        // 3. 标题居中（Nitro: x + w/2 - tw/2, y + 5；cap-top → baseline）
+
         String display = displayName();
-        float displayNameWidth = SkiaRenderer.getStringWidth(display, font);
-        SkiaRenderer.drawString(canvas, display, 0f + width / 2f - displayNameWidth / 2f,
+        float displayNameWidth = measureText(display, font);
+        drawColoredString(canvas, display, 0f + width / 2f - displayNameWidth / 2f,
                 yTop + 5f + capH, font, WHITE);
 
-        // 4. 行文字（Nitro: entryY = y + totalH - (n-index)*9；字 y = entryY - 5）
+
         for (int index = 0; index < rows.size(); index++) {
             Row row = rows.get(index);
             float entryY = yTop + totalH - (rows.size() - index) * 9f;
-            SkiaRenderer.drawString(canvas, row.name(), 5f, entryY - 5f + capH, font, WHITE);
+            drawColoredString(canvas, row.name(), 5f, entryY - 5f + capH, font, WHITE);
 
             if (redNums.getValue()) {
-                SkiaRenderer.drawString(canvas, row.score(),
+                drawColoredString(canvas, row.score(),
                         width - row.scoreWidth() - 5f, entryY - 5f + capH, font, WHITE);
             }
         }
     }
 
-    // ========== EditHUD 预览（无 objective 时用 demo 数据） ==========
+
 
     @Override
     public boolean renderDesignerPreview(Canvas canvas, float slotX, float slotY, float slotW, float slotH, float alpha) {

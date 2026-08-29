@@ -32,8 +32,9 @@ import net.minecraft.util.math.Vec3d;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-///BY Yasl
+
 @Getter
+// KillAura，抄袭来的
 public class Aura extends Module {
 
     private final ModeValue mode = new ModeValue("Mode", "Switch", "Switch", "Single");
@@ -200,7 +201,7 @@ public class Aura extends Module {
             }
         }
 
-        // 这里Sprint 关闭时无目标不冲刺，不然可能simulation
+
         if (!sprint.getValue() && target == null) {
             mc.player.setSprinting(false);
         }
@@ -264,7 +265,7 @@ public class Aura extends Module {
 
         if (target == null) return;
 
-        // 双射线,抄袭南方的
+
         if (isRayCastValid(target, range, wallRange)) {
             attack(target);
         }

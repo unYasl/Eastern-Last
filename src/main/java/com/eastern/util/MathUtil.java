@@ -1,5 +1,6 @@
 package com.eastern.util;
 
+// 通用数学工具，clamp/lerp 就这么几个，别到处重复写了
 public final class MathUtil {
     private MathUtil() {
     }

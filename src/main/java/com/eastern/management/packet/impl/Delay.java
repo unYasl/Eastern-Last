@@ -8,6 +8,7 @@ import net.minecraft.network.packet.s2c.common.DisconnectS2CPacket;
 import net.minecraft.network.packet.s2c.common.KeepAliveS2CPacket;
 import net.minecraft.network.packet.s2c.play.*;
 
+// 延迟接收：把服务器的包扣在手里晚点放行，KeepAlive/传送这类关键包直接跳过防掉线
 public final class Delay extends SubCore {
 
     @Override

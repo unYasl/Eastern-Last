@@ -8,6 +8,7 @@ import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.*;
 import net.minecraft.world.RaycastContext;
 
+// 角度计算工具箱：算朝某个盒子的旋转角、找最近可见点，killaura 系列的瞄准全靠它
 @UtilityClass
 public class RotationUtil implements IMinecraft {
 
@@ -57,6 +58,7 @@ public class RotationUtil implements IMinecraft {
             }
         }
 
+        // 盒心看不见就在表面撒点扫最近可见点，全被挡住就退回盒心
         return (bestPoint != null) ? bestPoint : nearestPoint;
     }
 
@@ -151,7 +153,7 @@ public class RotationUtil implements IMinecraft {
         Vec3d nearest = closestPointOnPlaneToRay(eyePos, lookVec, facing, minX, minY, minZ, maxX, maxY, maxZ);
         return getRotations(nearest);
     }
-    
+
     private Vec3d closestPointOnPlaneToRay(Vec3d eye, Vec3d dir, Direction facing, double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
         Direction.Axis axis = facing.getAxis();
         double planeCoord = switch (axis) {

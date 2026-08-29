@@ -5,6 +5,7 @@ import org.lwjgl.opengl.*;
 
 import java.util.Stack;
 
+// GL 状态快照/恢复，Skia 画完把 OpenGL 状态还回去，免得污染 MC 渲染
 public class GLStateHelper {
     private static final Stack<SavedState> stack = new Stack<>();
 

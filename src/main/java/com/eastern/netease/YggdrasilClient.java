@@ -23,37 +23,24 @@ import java.util.Base64;
 import java.util.concurrent.CompletableFuture;
 import java.util.zip.CRC32;
 
-/**
- * 网易 Yggdrasil join server 认证（Nirvana StandardYggdrasil + YggdrasilGenerator 1:1 移植）。
- * <p>
- * 流程：
- * 1. GET https://x19.update.netease.com/authserver.list → [{ip, port}]
- * 2. TCP 连接：读 16B loginSeed + 256B RSA 块（2B 小端长度帧，共 272B）
- * 3. InitializeMessage：authId + AES-ECB(loginSeed, authToken) + SHA256(sign) + RSA 签名
- * 4. JoinMessage(type=9)：gameId/serverId/版本/time/hash/modInfo，ChaCha8 加密
- *    包格式（PackMessage）：[2B LE len][enc: 4B CRC32 + 1B type + 3×0x88 + data]
- * <p>
- * 真实 salt 值来自 fantnel-master 开源源码（Nirvana.Cipher）：
- * - YggdrasilGenerator.TcpSalt / McVersionSalt
- * - UserProfile.TokenKey
- */
+
 public final class YggdrasilClient {
 
-    /** "163 NetEase\n"（12 字节 nonce，StandardYggdrasil.ChaChaNonce） */
+
     private static final byte[] CHACHA_NONCE = "163 NetEase\n".getBytes(StandardCharsets.UTF_8);
 
-    /** YggdrasilGenerator.TcpSalt（fantnel-master 开源值） */
+
     private static final byte[] TCP_SALT = {
             0x2F, (byte) 0x84, (byte) 0xAE, (byte) 0xA3, (byte) 0x99, 0x21, 0x29, 0x26,
             (byte) 0xDA, (byte) 0xBF, (byte) 0x95, (byte) 0xA3, (byte) 0xAB, (byte) 0xAF, 0x37, (byte) 0xE0
     };
 
-    /** YggdrasilGenerator.McVersionSalt（fantnel-master 开源值） */
+
     private static final byte[] MC_VERSION_SALT = {
             0x01, 0x00, 0x04, (byte) 0x80, (byte) 0xD2, 0x3E, (byte) 0xF7, 0x11, 0x01
     };
 
-    /** UserProfile.TokenKey（fantnel-master 开源值，与 token 等长 XOR） */
+
     private static final byte[] TOKEN_KEY = {
             (byte) 0xAC, 0x24, (byte) 0x9C, 0x69, (byte) 0xC7, 0x2C, (byte) 0xB3, (byte) 0xB4,
             0x4E, (byte) 0xC0, (byte) 0xCC, 0x6C, 0x54, 0x3A, (byte) 0x81, (byte) 0x95
@@ -63,10 +50,10 @@ public final class YggdrasilClient {
     private static final int CHECK_SUM_LENGTH = 32;
     private static final byte[] PRC_CHECK = {'[', ']'};
 
-    /** X19.Channel */
+
     private static final String CHANNEL = "netease";
 
-    /** YggdrasilGenerator 内置 RSA 密钥对（fantnel-master 开源值） */
+
     private static final String PUBLIC_KEY_B64 =
             "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA4HJFrYdVTeoSvH6qsnJElfXuf7FnxxFQdz3gRCs66LDrZfaoGoWt2e/aGIOv8uGHliBWnZP42Ike9Qf5aiYVtQ4mlj2bXZjifHG35LlS1Bq6yCA6k1WevWcrGWOuLzny3jo8Wbdi0lIFMTT2hN98sF2k4YcvyE9zhqxfRNFGVI5kLyxm9CeTKAXGBU5mw3yQWJ8cPRR4866jpGGOhBWlJdilWt2NES9bid8SbhTT55wqumnVO5J5/DaMyTgKIQngH7NyZQljAhdK5I23dzpGop322n2eQ+mTNLuquwU453o1cbyQobgC6vh5/F1QT2INBR2qYCnRzzJ6hrhE5kIMZwIDAQAB";
     private static final String PRIVATE_KEY_B64 =
@@ -85,7 +72,7 @@ public final class YggdrasilClient {
     private YggdrasilClient() {
     }
 
-    /** join server（服务器连接认证）。success=false 时 message 带错误。 */
+
     public static CompletableFuture<JoinResult> joinServer(GameProfile profile, String serverId,
                                                            String x19GameVersion, String crcSalt) {
         return CompletableFuture.supplyAsync(() -> {
@@ -97,7 +84,7 @@ public final class YggdrasilClient {
                     InputStream in = socket.getInputStream();
                     OutputStream out = socket.getOutputStream();
 
-                    // 1. InitializeConnection：读 2B LE 帧 = 16B loginSeed + 256B RSA 块
+
                     byte[] frame = NeteaseBinary.readFramed(in);
                     if (frame.length < 272) throw new IllegalStateException("Invalid Response Length");
                     byte[] loginSeed = new byte[16];
@@ -118,8 +105,9 @@ public final class YggdrasilClient {
                                 + Integer.toHexString(status));
                     }
 
-                    // 2. MakeRequest：ChaCha8 加密的 type=9 JoinMessage
+
                     byte[] authToken = authToken(profile.userToken());
+                    // 加密用 authToken||loginSeed，解密反过来，写反握手直接失败
                     ChaCha8 packer = new ChaCha8(concat(authToken, loginSeed), CHACHA_NONCE);
                     ChaCha8 unpacker = new ChaCha8(concat(loginSeed, authToken), CHACHA_NONCE);
                     byte[] joinMessage = buildJoinMessage(profile, serverId, loginSeed,
@@ -128,7 +116,7 @@ public final class YggdrasilClient {
                     out.write(packet);
                     out.flush();
 
-                    // 3. 读响应帧体并解包校验（type=9 且首字节 0x00）
+
                     byte[] respFrame = NeteaseBinary.readFramed(in);
                     Unpacked unpacked = unpackMessage(unpacker, respFrame);
                     if (unpacked.type() != 9 || unpacked.data().length < 1 || unpacked.data()[0] != 0x00) {
@@ -144,7 +132,7 @@ public final class YggdrasilClient {
         });
     }
 
-    /** authserver.list → 随机一个认证服务器（StandardYggdrasil.RandomAuthServer） */
+
     private static AuthServer randomAuthServer() throws Exception {
         String body = simpleGet("https://x19.update.netease.com/authserver.list");
         JsonArray arr = JsonParser.parseString(body).getAsJsonArray();
@@ -153,7 +141,7 @@ public final class YggdrasilClient {
         return new AuthServer(e.get("ip").getAsString(), e.get("port").getAsInt());
     }
 
-    /** GenerateInitializeMessage（BuildSign + RSA 验签 + 签名回复）。 */
+
     private static byte[] buildInitializeMessage(GameProfile profile, byte[] loginSeed,
                                                  byte[] signContent, String x19GameVersion,
                                                  String crcSalt) throws Exception {
@@ -164,7 +152,7 @@ public final class YggdrasilClient {
         byte[] sign = buildSign(profile, authId, encryptedSeed, x19GameVersion, crcSalt);
         byte[] signHash = sha256(sign);
 
-        // RSA 公钥验签 signContent：前 19B = clientKey，后 32B = sha256(loginSeed)
+
         byte[] decrypted = rsaPublic(signContent);
         if (decrypted.length < CLIENT_KEY_LENGTH + CHECK_SUM_LENGTH) {
             throw new IllegalArgumentException("Invalid sign content length");
@@ -178,7 +166,7 @@ public final class YggdrasilClient {
         }
         byte[] signData = rsaPrivate(concat(clientKey, signHash));
 
-        // 注意：X19.GameVersion 这里用大端 ShortString（原版 WriteShortString(v, false)）
+
         NeteaseBinary body = new NeteaseBinary()
                 .writeInt(authId)
                 .writeBytes(encryptedSeed)
@@ -191,7 +179,7 @@ public final class YggdrasilClient {
         return body.toFramed();
     }
 
-    /** BuildSign（InitializeMessage 的签名内容）。 */
+
     private static byte[] buildSign(GameProfile profile, int authId, byte[] seed,
                                     String x19GameVersion, String crcSalt) {
         return new NeteaseBinary()
@@ -205,12 +193,12 @@ public final class YggdrasilClient {
                 .toBytes();
     }
 
-    /** GenerateJoinMessage（type=9 载荷）。 */
+
     private static byte[] buildJoinMessage(GameProfile profile, String serverId, byte[] loginSeed,
                                            String x19GameVersion, String crcSalt) throws Exception {
         int time = (int) (System.currentTimeMillis() / 1000);
-        // BuildHashData："{X19版本}{游戏版本}{时间}{crcSalt}{modInfo}{bootstrapMd5}{datMd5}[]"
-        //   + userId 小端 4 字节 + loginSeed → SHA-256
+
+
         String hashSource = x19GameVersion + profile.gameVersion() + time + crcSalt
                 + profile.modInfo() + profile.bootstrapMd5() + profile.datFileMd5() + "[]";
         byte[] hashData = sha256(concat(concat(hashSource.getBytes(StandardCharsets.UTF_8),
@@ -230,12 +218,9 @@ public final class YggdrasilClient {
                 .toBytes();
     }
 
-    /* ===== ChaCha 消息包装（YggdrasilExtensions PackMessage/UnpackMessage 1:1） ===== */
 
-    /**
-     * PackMessage：帧 = [2B LE 长度][加密部分: 4B CRC32 + 1B type + 3×0x88 + data]。
-     * CRC32 覆盖 type..data（加密前），System.IO.Hashing.Crc32 字节序 = 大端。
-     */
+
+
     private static byte[] packMessage(ChaCha8 packer, byte type, byte[] data) {
         byte[] message = new byte[data.length + 10];
         int len = message.length - 2;
@@ -258,10 +243,7 @@ public final class YggdrasilClient {
     private record Unpacked(byte type, byte[] data) {
     }
 
-    /**
-     * UnpackMessage：输入为去掉 2B 长度头的帧体（从 CRC 开始）。
-     * 解密全部 → 校验 CRC32(data[4..]) == data[0..4] → type=data[4]，载荷=data[8..]。
-     */
+
     private static Unpacked unpackMessage(ChaCha8 unpacker, byte[] frame) {
         byte[] data = unpacker.processBytes(frame);
 
@@ -275,7 +257,7 @@ public final class YggdrasilClient {
         return new Unpacked(type, payload);
     }
 
-    /** CRC32（zlib 同款）→ 大端 4 字节（对齐 System.IO.Hashing.Crc32）。 */
+
     private static byte[] crc32BigEndian(byte[] buf, int off, int len) {
         CRC32 crc = new CRC32();
         crc.update(buf, off, len);
@@ -288,9 +270,9 @@ public final class YggdrasilClient {
         };
     }
 
-    /* ===== 加密原语 ===== */
 
-    /** authToken = ASCII(token) XOR TokenKey（等长，token 必须为 16 字节）。 */
+
+
     private static byte[] authToken(String userToken) {
         byte[] ascii = userToken.getBytes(StandardCharsets.US_ASCII);
         if (ascii.length != TOKEN_KEY.length) {
@@ -304,7 +286,7 @@ public final class YggdrasilClient {
         return out;
     }
 
-    /** .NET AesNoPadding.Encrypt：AES-ECB-NoPadding。 */
+
     private static byte[] aesNoPadding(byte[] data, byte[] key) throws Exception {
         javax.crypto.spec.SecretKeySpec spec = new javax.crypto.spec.SecretKeySpec(key, "AES");
         Cipher cipher = Cipher.getInstance("AES/ECB/NoPadding");
@@ -312,7 +294,7 @@ public final class YggdrasilClient {
         return cipher.doFinal(data);
     }
 
-    /** RSA 公钥验签（Pkcs1Encoding Init(false)）。 */
+
     private static byte[] rsaPublic(byte[] data) throws Exception {
         PublicKey key = KeyFactory.getInstance("RSA")
                 .generatePublic(new X509EncodedKeySpec(Base64.getDecoder().decode(PUBLIC_KEY_B64)));
@@ -321,7 +303,7 @@ public final class YggdrasilClient {
         return cipher.doFinal(data);
     }
 
-    /** RSA 私钥签名（Pkcs1Encoding Init(true)）。 */
+
     private static byte[] rsaPrivate(byte[] data) throws Exception {
         PrivateKey key = KeyFactory.getInstance("RSA")
                 .generatePrivate(new PKCS8EncodedKeySpec(Base64.getDecoder().decode(PRIVATE_KEY_B64)));
@@ -341,7 +323,7 @@ public final class YggdrasilClient {
         return out;
     }
 
-    /** .NET BitConverter.GetBytes(int)：小端 */
+
     private static byte[] intToBytesLE(int v) {
         return new byte[]{(byte) v, (byte) (v >> 8), (byte) (v >> 16), (byte) (v >> 24)};
     }

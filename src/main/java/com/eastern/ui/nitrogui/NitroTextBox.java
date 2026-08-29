@@ -8,12 +8,7 @@ import org.lwjgl.glfw.GLFW;
 
 import java.awt.Color;
 
-/**
- * Nitro ui/api/textbox/TextBox.java 1:1（LEFT 对齐模式，StringValueComponent 用）。
- * <p>
- * Nitro drawString 的 y = cap-top 语义 → SkiaRenderer.drawString 前 + capHeight。
- * 光标 "|" 闪烁：sin(now/150) 呼吸；文字超宽拒绝输入；ctrl+v/backspace/左右方向键/ctrl+delete 支持。
- */
+
 public class NitroTextBox {
 
     public String text = "";
@@ -41,7 +36,7 @@ public class NitroTextBox {
         return font != null ? (float) font.getMetrics().getHeight() / 2f : 0f;
     }
 
-    /** Nitro draw()（TextAlign.LEFT：posX = position.x） */
+
     public void draw(io.github.humbleui.skija.Canvas canvas) {
         if (font == null) return;
         cursor = Math.min(Math.max(cursor, 0), this.text.length());
@@ -52,12 +47,12 @@ public class NitroTextBox {
         lastTime = time;
         difference = Math.min(difference, 500);
 
-        posX = posX;   // LEFT: posX = position.x（调用方 setPosition）
+        posX = posX;
 
         float capH = font.getMetrics().getCapHeight();
         float baseline = (float) posY + capH;
 
-        /* Renders Text */
+
         if (this.isEmpty()) {
             Color c = new Color(color.getRed(), color.getGreen(), color.getBlue(),
                     (int) (color.getAlpha() * (this.selected ? 0.3F : 0.2F)));
@@ -66,7 +61,7 @@ public class NitroTextBox {
             SkiaRenderer.drawString(canvas, this.text, (float) posX, baseline, font, color.getRGB());
         }
 
-        /* Renders cursor */
+
         cursor = Math.min(Math.max(cursor, 0), this.text.length());
 
         StringBuilder textBeforeCursor = new StringBuilder();
@@ -76,13 +71,13 @@ public class NitroTextBox {
 
         float cursorOffset = SkiaRenderer.getStringWidth(textBeforeCursor.toString(), font);
 
-        /* Allows for cursor animations */
+
         final int speed = 20;
         for (int i = 0; i < difference; ++i) {
             animatedCursorPosition = (animatedCursorPosition * (speed - 1) + (cursorOffset - 2)) / speed;
         }
 
-        /* Renders cursor */
+
         if (this.selected) {
             int alpha = (int) ((((Math.sin(System.currentTimeMillis() / 150D) + 1) / 2) * 255));
             int c = (color.getAlpha() == 0 ? 0 : alpha) << 24 | (color.getRGB() & 0x00FFFFFF);

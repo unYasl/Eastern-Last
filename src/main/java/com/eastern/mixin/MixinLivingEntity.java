@@ -6,27 +6,26 @@ import com.eastern.event.impl.MoveMathEvent;
 import com.eastern.event.impl.RenderRotationEvent;
 import com.eastern.util.IMinecraft;
 import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.component.type.FoodComponent;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+// 生物通用逻辑：吃东西、travel 移动计算、跳跃朝向都在这拦（只拦本地玩家）
 @Mixin(LivingEntity.class)
 public abstract class MixinLivingEntity implements IMinecraft {
-    /**
-     * Nitro EatFoodEvent 语义：本地玩家吃下食物时触发（GappleIndicator 金苹果动画用）。
-     */
-    @Inject(method = "eatFood", at = @At("HEAD"))
-    private void onEatFood(World world, ItemStack stack, FoodComponent foodComponent, CallbackInfo ci) {
-        if (mc.player == null || stack == null || stack.isEmpty()) return;
+
+    @Inject(method = "consumeItem", at = @At("HEAD"))
+    private void onConsumeItem(CallbackInfo ci) {
+        if (mc.player == null) return;
         if (((Object) this) != mc.player) return;
-        instance.getEventManager().call(new EatFoodEvent(stack));
+        ItemStack active = mc.player.getActiveItem();
+        if (active == null || active.isEmpty()) return;
+        instance.getEventManager().call(new EatFoodEvent(active));
     }
 
     @Inject(method = "travel", at = @At("HEAD"), cancellable = true)

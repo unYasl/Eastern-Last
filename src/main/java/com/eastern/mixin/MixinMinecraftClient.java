@@ -32,6 +32,7 @@ public abstract class MixinMinecraftClient implements IMinecraft {
     @Shadow
     public GameOptions options;
 
+    // 在 MinecraftClient 构造中途初始化 Eastern，FIELD 注入点跟版本走，升级容易断
     @Inject(method = "<init>", at = @At(value = "FIELD", target = "Lnet/minecraft/client/MinecraftClient;instance:Lnet/minecraft/client/MinecraftClient;", shift = At.Shift.AFTER, opcode = Opcodes.PUTSTATIC))
     private void preInit(CallbackInfo ci) {
         Eastern.instance = new Eastern();

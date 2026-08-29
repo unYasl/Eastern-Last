@@ -6,6 +6,7 @@ import lombok.experimental.UtilityClass;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 
+// 移动辅助：把 WASD 输入翻译成带朝向的速度向量，strafe/转身修正都在这
 @UtilityClass
 public class MovementUtil implements IMinecraft {
 
@@ -36,6 +37,7 @@ public class MovementUtil implements IMinecraft {
     }
 
     public double getDirection(float rotationYaw, float moveForward, float moveStrafing) {
+        // 按后退键时朝向整体翻 180°，不然斜着后退方向就反了
         if (moveForward < 0F) rotationYaw += 180F;
 
         float forward = 1F;

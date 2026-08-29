@@ -6,6 +6,7 @@ import org.lwjgl.glfw.GLFW;
 import java.lang.reflect.Field;
 import java.util.Locale;
 
+// 按键名和 GLFW 键码互转，键绑定配置/显示都走它
 @UtilityClass
 public final class KeyUtil {
 

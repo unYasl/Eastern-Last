@@ -37,12 +37,20 @@ import javax.imageio.ImageIO;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.glfw.GLFWImage;
 import org.lwjgl.system.MemoryStack;
-/// rename client by yasl
+
+
+/// Base dev:DSJ
+/// Eastern dev: Yasl,yy130202,moro
+/// rename by Yasl
+/// Organize by yy130202 and Claude
+/// Tanks :Moro,Deepseek,Claude,ChatGPT
+
+
 @Getter
 public class Eastern implements IMinecraft, ClientModInitializer {
     public static Eastern instance;
+    /// 调试日志
     public static Logger logger = LogManager.getLogger("Eastern");
-
     public static String name = "Eastern";
     public static String version = "Release";
 
@@ -57,11 +65,10 @@ public class Eastern implements IMinecraft, ClientModInitializer {
     private PacketManager packetManager;
 
     private boolean iconSet = false;
-///老铁我有郁郁症不要压力我
+
+    // 创建所有Manager的实例
     public void init() {
         EventBus.INSTANCE.clear();
-
-        // Why did you do that?
         eventManager = new EventManager();
         moduleManager = new ModuleManager();
         commandManager = new CommandManager();
@@ -74,7 +81,7 @@ public class Eastern implements IMinecraft, ClientModInitializer {
 
         extractDefaultResources();
 
-        // 网易内置进服：加载已保存登录态 + 注入 API 会话 + 断线自动清理本地代理
+
         com.eastern.netease.NeteaseSession.load();
         com.eastern.netease.X19ApiClient.setSessionProvider(
                 new com.eastern.netease.X19ApiClient.SessionProvider() {
@@ -105,7 +112,7 @@ public class Eastern implements IMinecraft, ClientModInitializer {
             if (!easternDir.exists()) {
                 easternDir.mkdirs();
             }
-
+///大小写不用管
             File bgFile = new File(easternDir, "Background.png");
             if (!bgFile.exists()) {
                 try (InputStream is = Eastern.class.getResourceAsStream("/assets/eastern/Image/Background.png")) {
@@ -164,8 +171,33 @@ public class Eastern implements IMinecraft, ClientModInitializer {
             SkiaRenderer.render(screen::renderSkia);
         }
 
+        if (client.currentScreen instanceof com.eastern.ui.opalgui.OpalClickGuiScreen screen) {
+            SkiaRenderer.render(screen::renderSkia);
+        }
+
+        if (client.currentScreen instanceof com.eastern.ui.navengui.NavenClickGuiScreen screen) {
+            SkiaRenderer.render(screen::renderSkia);
+        }
+
+        if (client.currentScreen instanceof com.eastern.ui.staraingui.StarainClickGuiScreen screen) {
+            SkiaRenderer.render(screen::renderSkia);
+        }
+
+        if (client.currentScreen instanceof com.eastern.ui.zengui.ZenClickGuiScreen screen) {
+            SkiaRenderer.render(screen::renderSkia);
+        }
+
+        if (client.currentScreen instanceof com.eastern.ui.zengui.Eastern2ClickGuiScreen screen) {
+            SkiaRenderer.render(screen::renderSkia);
+        }
+
         if (client.currentScreen instanceof HUDDesignerScreen screen) {
             SkiaRenderer.render(screen::renderSkia);
+        }
+
+
+        if (com.eastern.ui.hud.HudEditOverlay.getInstance().isActive()) {
+            SkiaRenderer.render(com.eastern.ui.hud.HudEditOverlay.getInstance()::render);
         }
     }
 
@@ -197,10 +229,10 @@ public class Eastern implements IMinecraft, ClientModInitializer {
             for (int y = 0; y < h; y++) {
                 for (int x = 0; x < w; x++) {
                     int pixel = pixels[y * w + x];
-                    buffer.put((byte) ((pixel >> 16) & 0xFF)); // R
-                    buffer.put((byte) ((pixel >> 8) & 0xFF));  // G
-                    buffer.put((byte) (pixel & 0xFF));         // B
-                    buffer.put((byte) ((pixel >> 24) & 0xFF)); // A
+                    buffer.put((byte) ((pixel >> 16) & 0xFF));
+                    buffer.put((byte) ((pixel >> 8) & 0xFF));
+                    buffer.put((byte) (pixel & 0xFF));
+                    buffer.put((byte) ((pixel >> 24) & 0xFF));
                 }
             }
             buffer.flip();

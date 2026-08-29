@@ -17,6 +17,7 @@ import org.joml.Matrix3x2f;
 import org.joml.Matrix3x2fc;
 import org.jspecify.annotations.Nullable;
 
+// 2D 绘制的统一入口，矩形/渐变/描边/裁剪都从这走
 @UtilityClass
 public final class Render2D implements IMinecraft {
 

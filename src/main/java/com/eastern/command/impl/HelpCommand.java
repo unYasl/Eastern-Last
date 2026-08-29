@@ -8,9 +8,8 @@ import net.minecraft.util.Formatting;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * 帮助命令（参考 LiquidBounce CommandHelp）：列出所有命令 + 用法。
- */
+
+// .help：列出所有命令和用法，也能查单个命令
 public final class HelpCommand extends Command {
 
     public HelpCommand() {
@@ -19,7 +18,7 @@ public final class HelpCommand extends Command {
 
     @Override
     public void execute(final String[] arguments) {
-        // .help <command>：显示单个命令的用法
+
         if (arguments.length >= 2) {
             final String label = arguments[1];
             for (Command command : Eastern.instance.getCommandManager().getCommands()) {
@@ -35,7 +34,7 @@ public final class HelpCommand extends Command {
             return;
         }
 
-        // .help：列出全部命令
+
         final List<Command> commands = Eastern.instance.getCommandManager().getCommands();
         Util.log(Formatting.BLUE + "Available commands (" + commands.size() + "):");
 

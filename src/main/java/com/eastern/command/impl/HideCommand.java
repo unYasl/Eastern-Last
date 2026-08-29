@@ -9,11 +9,8 @@ import net.minecraft.util.Formatting;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * 隐藏模块命令（参考 LiquidBounce CommandHide）：
- * .hide <module> —— 切换模块隐藏状态（隐藏后不出现在 ArrayList）
- * .hide list —— 列出所有已隐藏模块
- */
+
+// .hide：把模块从 HUD 列表里藏起来/显示出来
 public final class HideCommand extends Command {
 
     public HideCommand() {

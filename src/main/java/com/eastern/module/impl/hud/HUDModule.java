@@ -5,24 +5,34 @@ import com.eastern.module.Module;
 import com.eastern.module.value.impl.BoolValue;
 import com.eastern.module.value.impl.NumberValue;
 import io.github.humbleui.skija.Canvas;
+import net.minecraft.client.MinecraftClient;
 
 import java.util.function.Supplier;
 
+
+// HUD 基类
 public abstract class HUDModule extends Module {
     private float xRatio;
     private float yRatio;
     private float scale = 1.0f;
 
-    /**
-     * 基类通用设置（Shadow/Blur）显示开关。
-     * Nitro 样式模块覆写为非 Nitro 时才显示（Nitro 设置项体系完全独立，1:1 Nitro）。
-     */
+
     protected Supplier<Boolean> baseSettingsVisible = () -> true;
 
     public final BoolValue shadowEnabled = new BoolValue("Shadow", true, () -> baseSettingsVisible.get());
     public final NumberValue shadowRadius = new NumberValue("Shadow Radius", 6F, 0F, 20F, 1F, () -> baseSettingsVisible.get());
     public final BoolValue blurEnabled = new BoolValue("Blur", true, () -> baseSettingsVisible.get());
     public final NumberValue blurRadius = new NumberValue("Blur Radius", 14F, 0F, 40F, 1F, () -> baseSettingsVisible.get());
+
+
+    public final BoolValue showInGui = new BoolValue("Show In GUI", true);
+
+
+    public boolean isHudVisible(MinecraftClient client) {
+        if (client.currentScreen instanceof com.eastern.ui.hud.HUDDesignerScreen) return false;
+        if (client.currentScreen == null) return true;
+        return showInGui.getValue();
+    }
 
     public HUDModule(String name, String description, float defaultXRatio, float defaultYRatio) {
         super(name, Category.HUD);

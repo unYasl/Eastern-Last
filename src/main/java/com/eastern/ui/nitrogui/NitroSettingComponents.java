@@ -25,12 +25,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Nitro ui/clickgui/dropdown/component/setting/** 1:1 移植。
- * <p>
- * 基类 ValueComponent + 六个 impl（AddonsValueComponent 未移植：Eastern 无 AddonsValue 类型）。
- * 字号 ×0.5（NitroGuiUtil）；drawString y = cap-top → baseline = y + capHeight。
- */
+
 abstract class NitroSettingComponent {
 
     protected static final Color FONT_COLOR = new Color(200, 200, 200);
@@ -39,7 +34,7 @@ abstract class NitroSettingComponent {
     protected static final float HEIGHT = 12;
     protected static final float PADDING = 10;
 
-    // ========== 颜色 helper（Nitro ColorUtil 语义） ==========
+
 
     static int interpolateColorC(Color color1, Color color2, float amount) {
         amount = MathHelper.clamp(amount, 0f, 1f);
@@ -60,7 +55,7 @@ abstract class NitroSettingComponent {
         return mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h;
     }
 
-    /** Nitro drawString(x, yTop)：cap-top → baseline */
+
     static void drawString(Canvas canvas, String text, float x, float yTop, Font font, int color) {
         SkiaRenderer.drawString(canvas, text, x, yTop + font.getMetrics().getCapHeight(), font, color);
     }
@@ -69,7 +64,7 @@ abstract class NitroSettingComponent {
         return (float) font.getMetrics().getHeight();
     }
 
-    // ========== 工厂（ValueComponent.create 语义） ==========
+
 
     public static NitroSettingComponent create(Value value) {
         if (value instanceof NumberValue) return new NumberComponent((NumberValue) value);
@@ -78,10 +73,10 @@ abstract class NitroSettingComponent {
         if (value instanceof ColorValue) return new ColorComponent((ColorValue) value);
         if (value instanceof MultiBoolValue) return new BooleanListComponent((MultiBoolValue) value);
         if (value instanceof StringValue) return new StringComponent((StringValue) value);
-        return null;   // Eastern 独有类型（Bind 等）不显示（Nitro create null 同语义）
+        return null;
     }
 
-    // ========== Component 接口 ==========
+
 
     public void setX(float x) { this.x = x; }
 
@@ -116,7 +111,7 @@ abstract class NitroSettingComponent {
 
     public void keyPressed(int keyCode, int scanCode, int modifiers) {}
 
-    // ========== BooleanValueComponent 1:1 ==========
+
 
     static final class BooleanComponent extends NitroSettingComponent {
         private static final Color CIRCLE_COLOR = new Color(0, 0, 0, 130);
@@ -150,12 +145,12 @@ abstract class NitroSettingComponent {
             hoveringAnim.animate(hovering ? 1f : 0f);
             stateAnim.animate(boolValue.getValue() ? 1f : 0f);
 
-            // hover 130→210 透明度
+
             Color color = new Color(0, 0, 0,
                     (int) MathHelper.lerp(130f / 255f, 210f / 255f, output) * 255 / 255);
             color = new Color(0, 0, 0, Math.round(MathHelper.lerp(130f / 255f, 210f / 255f, output) * 255f));
 
-            // OUTER blur6 光晕 + 本体
+
             drawRRectWithBlur(canvas, bx, by, size, size, 3f, color.getRGB(), 6f);
             SkiaRenderer.drawRRect(canvas, bx, by, size, size, 3f, color.getRGB());
 
@@ -168,7 +163,7 @@ abstract class NitroSettingComponent {
             int boxColor = interpolateColorC(buttonColor, darker(buttonColor, 0.8f), output);
             SkiaRenderer.drawRRect(canvas, bx, by, size, size, 3f, boxColor);
 
-            // 勾图标（alpha = stateOutput）
+
             String ch = "g";
             float w = SkiaRenderer.getStringWidth(ch, icon);
             drawString(canvas, ch, bx + size / 2f - w / 2f, by + size / 2f - fontHeight(icon) / 2f,
@@ -192,13 +187,13 @@ abstract class NitroSettingComponent {
         }
     }
 
-    // ========== NumberValueComponent 1:1 ==========
+
 
     static final class NumberComponent extends NitroSettingComponent {
         private static final Color SLIDER_COLOR = new Color(0, 0, 0);
         private final Animation hoveringAnim = new Animation(Easings.LINEAR, 150);
         private final Animation clickingAnim = new Animation(Easings.LINEAR, 220);
-        /** ContinualAnimation（speed 30）：每帧 lerp */
+
         private float movingValue;
         private boolean hovering, clicking;
         private final NumberValue numberValue;
@@ -221,7 +216,7 @@ abstract class NitroSettingComponent {
             drawString(canvas, numberValue.getName(), x + PADDING, y + HEIGHT / 2f - fontHeight(font16) / 2f,
                     font16, FONT_COLOR.getRGB());
 
-            // slider
+
             float sliderPadding = 2f;
             float sliderX = x + PADDING;
             float sliderY = y + HEIGHT + sliderPadding;
@@ -249,24 +244,24 @@ abstract class NitroSettingComponent {
             float progress = (numberValue.getValue() - numberValue.getMin()) /
                     Math.max(0.0001f, numberValue.getMax() - numberValue.getMin());
 
-            // ContinualAnimation.animate(sliderWidth * progress, 30)
+
             movingValue += (sliderWidth * progress - movingValue) / 30f;
 
             this.expandHeight = sliderPadding * 2 + sliderHeight;
 
-            // background
+
             NitroGuiUtil.renderShadow(canvas, sliderX, sliderY, sliderWidth, sliderHeight, sliderRadius, 6);
             SkiaRenderer.drawRRect(canvas, sliderX, sliderY, sliderWidth, sliderHeight, sliderRadius,
                     SLIDER_COLOR.getRGB());
 
-            // fill
+
             Color accent = new Color(NitroGuiUtil.accentColor());
             int fillColor = interpolateColorC(accent, darker(accent, 0.8f), output);
             if (movingValue > 0.01f) {
                 SkiaRenderer.drawRRect(canvas, sliderX, sliderY, movingValue, sliderHeight, sliderRadius, fillColor);
             }
 
-            // circle
+
             float circleRadius = 2.7f;
             float circleX = sliderX + movingValue - circleRadius;
             float circleY = sliderY + sliderHeight / 2f - circleRadius;
@@ -282,7 +277,7 @@ abstract class NitroSettingComponent {
 
             float textPadding = 4f;
 
-            // display current value
+
             if (clicking || clickingAnim.isRunning()) {
                 String currentValue = String.format("%.1f", numberValue.getValue().doubleValue());
 
@@ -293,7 +288,7 @@ abstract class NitroSettingComponent {
                                 | (FONT_COLOR.getRGB() & 0x00FFFFFF));
             }
 
-            // display min and max
+
             String min = String.format("%.1f", numberValue.getMin());
             String max = String.format("%.1f", numberValue.getMax());
 
@@ -316,7 +311,7 @@ abstract class NitroSettingComponent {
         }
     }
 
-    // ========== ModeValueComponent 1:1 ==========
+
 
     static final class ModeComponent extends NitroSettingComponent {
         private final Map<String, Animation> modifyAnimations = new HashMap<>();
@@ -345,7 +340,7 @@ abstract class NitroSettingComponent {
             Font font14 = NitroGuiUtil.roboto(14);
             if (font14 == null) return;
 
-            // background
+
             float textPadding = 8f;
             float rectPadding = 4f;
             float rectX = x + PADDING;
@@ -421,13 +416,13 @@ abstract class NitroSettingComponent {
         }
     }
 
-    // ========== ColorValueComponent 1:1 ==========
+
 
     static final class ColorComponent extends NitroSettingComponent {
         private final Animation openAnim = new Animation(Easings.LINEAR, 250);
         private final Animation hoveringAnim = new Animation(Easings.LINEAR, 220);
         private boolean isOpen, hovering, clicking;
-        /** 上帧展开态（Eastern animate(0) 每帧调用会自重启导致 isRunning 永真，必须只在切换时触发） */
+
         private boolean lastOpenState;
         private final ColorValue colorValue;
 
@@ -457,7 +452,7 @@ abstract class NitroSettingComponent {
 
             hovering = isHovering(roundX, roundY, roundWidth, roundHeight, mouseX, mouseY);
 
-            // Nitro setState(isOpen)：仅状态切换时重置动画（等价 isEnded() 关闭动画完成语义）
+
             if (isOpen != lastOpenState) {
                 lastOpenState = isOpen;
                 openAnim.animate(isOpen ? 1f : 0f);
@@ -469,7 +464,7 @@ abstract class NitroSettingComponent {
             int color = interpolateColorC(currentValue, darker(currentValue, 0.8f), hoveringAnim.getValue());
             SkiaRenderer.drawRRect(canvas, roundX, roundY, roundWidth, roundHeight, 3.5f, color);
 
-            // 展开区域（scissor + alpha；Nitro startScissor(x, y, w, h + expandHeight)）
+
             canvas.save();
             canvas.clipRect(Rect.makeXYWH(x, y, width, HEIGHT + expandHeight), true);
             canvas.saveLayer(null, paintWithAlpha(openAnim.getValue()));
@@ -485,7 +480,7 @@ abstract class NitroSettingComponent {
                 SkiaRenderer.drawRRect(canvas, backgroundX, backgroundY, backgroundWidth, backgroundHeight, 5f,
                         new Color(0, 0, 0, 130).getRGB());
 
-                // display rgb
+
                 List<String> rgb = List.of("R: " + currentValue.getRed(),
                         "G: " + currentValue.getGreen(), "B: " + currentValue.getBlue());
 
@@ -512,20 +507,20 @@ abstract class NitroSettingComponent {
                             colorValue.getAlpha());
                 }
 
-                // HSB 圆盘：白→hue 渐变 + 透明→黑
+
                 drawVGradientCircle(canvas, circleX, circleY, circleSize,
                         Color.WHITE, new Color(Color.HSBtoRGB(colorValue.getHue(), 1, 1)), 4f);
                 drawVGradientCircle(canvas, circleX, circleY, circleSize,
                         new Color(0, 0, 0, 0), Color.BLACK, 0f);
 
-                // pointer（left_click.png）
+
                 Image pointer = NitroGuiUtil.image("left_click.png");
                 float imageSize = 10;
                 float pointerX = circleX + colorValue.getSaturation() * circleSize - imageSize / 2;
                 float pointerY = circleY + (1 - colorValue.getBrightness()) * circleSize - imageSize / 2;
                 drawImage(canvas, pointer, pointerX, pointerY, imageSize, imageSize, 1f);
 
-                // hue slider（300 段）
+
                 float commonSliderX = circleX + circleSize + 10;
                 float sliderWidth = 3;
 
@@ -547,7 +542,7 @@ abstract class NitroSettingComponent {
                 drawImage(canvas, pointer, commonSliderX - 2.5f,
                         circleY + colorValue.getHue() * circleSize - 3f, 8, 8, 1f);
 
-                // opacity slider（opacity.png）
+
                 float opacitySliderX = commonSliderX + sliderWidth + 10;
 
                 if (isHovering(opacitySliderX, circleY, sliderWidth, circleSize, mouseX, mouseY) && clicking) {
@@ -589,7 +584,7 @@ abstract class NitroSettingComponent {
             return paint;
         }
 
-        /** 圆形+垂直渐变（r = size/2，可带 OUTER blur） */
+
         private static void drawVGradientCircle(Canvas canvas, float x, float y, float size,
                                                 Color c1, Color c2, float blur) {
             try (Paint paint = new Paint()) {
@@ -617,7 +612,7 @@ abstract class NitroSettingComponent {
         }
     }
 
-    // ========== BooleanListValueComponent 1:1（Eastern MultiBoolValue） ==========
+
 
     static final class BooleanListComponent extends NitroSettingComponent {
         private final Map<BoolValue, Animation> modifyAnimations = new HashMap<>();
@@ -715,7 +710,7 @@ abstract class NitroSettingComponent {
         }
     }
 
-    // ========== StringValueComponent 1:1 ==========
+
 
     static final class StringComponent extends NitroSettingComponent {
         private final NitroTextBox textBox = new NitroTextBox("", 60);

@@ -11,7 +11,7 @@ import java.util.function.Supplier;
 @AllArgsConstructor(access = AccessLevel.PROTECTED)
 public abstract class Value {
     private final String name;
-    /** 显示条件（可后设：MultiBoolValue 子项联动组的 visible） */
+
     @Setter
     private Supplier<Boolean> visible;
 

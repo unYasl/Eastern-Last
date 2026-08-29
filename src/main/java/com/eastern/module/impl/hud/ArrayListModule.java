@@ -16,6 +16,7 @@ import com.eastern.util.animation.anime.Easings;
 import com.eastern.util.font.SkiaFontManager;
 import com.eastern.util.render.ColorUtil;
 import com.eastern.util.render.NitroTheme;
+import com.eastern.ui.risegui.RiseThemes;
 import com.eastern.util.skia.BlurUtil;
 import com.eastern.util.skia.SkiaRenderer;
 import io.github.humbleui.skija.Canvas;
@@ -33,6 +34,7 @@ import io.github.humbleui.skija.Path;
 import io.github.humbleui.skija.PathBuilder;
 import io.github.humbleui.skija.Shader;
 import io.github.humbleui.skija.Surface;
+import io.github.humbleui.types.RRect;
 import io.github.humbleui.types.Rect;
 import net.minecraft.client.MinecraftClient;
 
@@ -45,12 +47,13 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 
+// 模块列表，抄袭了Nitro/Opal/Rise，每个样式独立，不同设置项
 public class ArrayListModule extends HUDModule {
 
-    /** 样式：Eastern = 原有实现；Nitro = Nitro ModuleList 移植（各自独立设置项） */
-    public final ModeValue style = new ModeValue("Style", "Eastern", "Eastern", "Nitro");
 
-    // ===== Eastern 样式设置 =====
+    public final ModeValue style = new ModeValue("Style", "Eastern", "Eastern", "Nitro", "Opal", "Rise");
+
+
     public final BoolValue noRender = new BoolValue("No Render Modules", true, () -> style.is("Eastern"));
     public final BoolValue background = new BoolValue("Background", true, () -> style.is("Eastern"));
     public final BoolValue hLine = new BoolValue("Side Line", true, () -> style.is("Eastern"));
@@ -63,8 +66,8 @@ public class ArrayListModule extends HUDModule {
     public final ColorValue customColor2 = new ColorValue("Custom Color B", new Color(Color.WHITE.getRGB()), () -> style.is("Eastern"));
     public final NumberValue customSpeed = new NumberValue("Custom Speed", 10F, 5F, 20F, 1F, () -> style.is("Eastern"));
 
-    // ===== Nitro 样式设置（Nitro ui/widget/impl/ModuleList.java 1:1）=====
-    /** Nitro BooleanListValue("Addon", ...) → Eastern MultiBoolValue 同构（isEnabled(name) API 一致） */
+
+
     public final MultiBoolValue nitroAddon = new MultiBoolValue("Addon",
             () -> style.is("Nitro"),
             new BoolValue("Minecraft Font", false),
@@ -73,8 +76,7 @@ public class ArrayListModule extends HUDModule {
             new BoolValue("Break Name", true),
             new BoolValue("Font Shadow", true),
             new BoolValue("Blur", true),
-            /** Nitro addon 定义了 Outline 开关但原版 render 未实现 —— 本喵按 Nitro 描边惯例补全：
-             *  Spotify/RoundedTargetHUD 的 drawRoundRectOutlineWithGradient = 矩形描边 → 行主题色 1px 描边 */
+
             new BoolValue("Outline", false),
             new BoolValue("Glow", false));
     public final ModeValue nitroTagStyles = new ModeValue("Tag Styles", "%s", () -> style.is("Nitro"),
@@ -82,9 +84,243 @@ public class ArrayListModule extends HUDModule {
     public final StringValue nitroTagStyle = new StringValue("Custom Tag Style", "%s",
             () -> style.is("Nitro") && nitroTagStyles.is("Custom"));
     public final NumberValue nitroSpacing = new NumberValue("Rect Spacing", 10F, 10F, 15F, 0.5F, () -> style.is("Nitro"));
-    /** Nitro 显示条件 font instanceof SkiaFontRenderer = 非 MC 字体时显示 */
+
     public final NumberValue nitroFontSize = new NumberValue("Font Size", 18F, 16F, 26F, 1F,
             () -> style.is("Nitro") && !nitroAddon.isEnabled("Minecraft Font"));
+
+
+
+    public final ModeValue opalBarMode = new ModeValue("Bar mode", "Left", () -> style.is("Opal"),
+            "Left", "Right", "None");
+    public final BoolValue opalLowercase = new BoolValue("Lowercase", true, () -> style.is("Opal"));
+    public final BoolValue opalShowSuffix = new BoolValue("Show suffix", true, () -> style.is("Opal"));
+
+    public final BoolValue opalOffsetScoreboard = new BoolValue("Offset scoreboard", true, () -> style.is("Opal"));
+
+    public final MultiBoolValue opalCategories = new MultiBoolValue("Visible categories", () -> style.is("Opal"),
+            new BoolValue("Combat", true),
+            new BoolValue("Exploit", true),
+            new BoolValue("Move", true),
+            new BoolValue("Player", true),
+            new BoolValue("World", true),
+            new BoolValue("Render", true));
+
+    public final NumberValue opalFontSize = new NumberValue("Font Size", 8F, 6F, 14F, 0.5F, () -> style.is("Opal"));
+
+
+
+    public final ModeValue riseTheme = new ModeValue("Theme", "Blend", () -> style.is("Rise"),
+            "Aubergine", "Aqua", "Banana", "Blend", "Blossom", "Bubblegum", "Candy Cane", "Cherry",
+            "Christmas", "Coral", "Digital Horizon", "Express", "Lime Water", "Lush", "Halogen",
+            "Hyper", "Magic", "May", "Orange Juice", "Pastel", "Pumpkin", "Satin", "Snowy Sky",
+            "Steel Fade", "Sundae", "Sunkist", "Water", "Legacy", "Winter", "Peony", "Shadow",
+            "Wood", "Creida", "Creida Two", "Gothic", "Rue", "Purple", "Rainbow", "Nord");
+
+    public final ModeValue riseColorMode = new ModeValue("ArrayList Color Mode", "Fade", () -> style.is("Rise"),
+            "Static", "Fade", "Breathe");
+
+    public final ModeValue riseFontMode = new ModeValue("ArrayList Font", "Apple UI", () -> style.is("Rise"),
+            "Apple UI", "Minecraft");
+
+    public final ModeValue riseShaderEffect = new ModeValue("Shader Effect", "Shadow", () -> style.is("Rise"),
+            "Shadow", "Glow");
+
+    public final ModeValue riseBackground = new ModeValue("BackGround", "Normal", () -> style.is("Rise"),
+            "Off", "Normal");
+    public final BoolValue riseDropShadow = new BoolValue("Drop Shadow", true, () -> style.is("Rise"));
+
+    public final BoolValue riseSidebar = new BoolValue("Sidebar", true, () -> style.is("Rise"));
+    public final BoolValue riseSuffix = new BoolValue("Suffix", true, () -> style.is("Rise"));
+    public final BoolValue riseLowercase = new BoolValue("Lowercase", false, () -> style.is("Rise"));
+    public final BoolValue riseRemoveSpaces = new BoolValue("Remove Spaces", false, () -> style.is("Rise"));
+
+    public final ModeValue riseModulesToShow = new ModeValue("Modules to Show", "All", () -> style.is("Rise"),
+            "All", "Exclude Render", "Only Bound");
+
+    public final NumberValue riseBackgroundAlpha = new NumberValue("Background Alpha", 110F, 0F, 255F, 1F,
+            () -> style.is("Rise") && riseBackground.is("Normal"));
+
+
+    private static final int OPAL_BG = 0x80090909;
+    private static final float OPAL_BG_PAD = 6.5f;
+    private static final int OPAL_SUFFIX_GRAY = 0xFFAAAAAA;
+
+
+    private float opalOffset() {
+        return opalFontSize.getValue() * 1.5f;
+    }
+
+
+    private static final class OpalRow {
+        final Module module;
+        final Animation x = new Animation(Easings.EXPO_OUT, 400L);
+        final Animation y = new Animation(Easings.EXPO_OUT, 600L);
+        final Animation h = new Animation(Easings.CUBIC_BOTH, 200L);
+        boolean yInit;
+        String nameText;
+        String suffixText;
+        float width;
+
+        OpalRow(Module module) {
+            this.module = module;
+            x.setValue(1f);
+            h.setValue(0f);
+        }
+    }
+
+    private final Map<Module, OpalRow> opalRows = new HashMap<>();
+
+
+    private Font opalFont() {
+        float size = opalFontSize.getValue();
+        Font font = SkiaFontManager.getFont("opal-productsans", size);
+        return font != null ? font : SkiaFontManager.getInterMedium(size);
+    }
+
+
+    private void opalUpdateText(OpalRow row) {
+        String name = row.module.getName();
+        String suffix = row.module.getSuffix();
+        row.suffixText = (suffix == null || suffix.isEmpty() || !opalShowSuffix.getValue())
+                ? null : " " + suffix;
+        String full = row.suffixText != null ? name + row.suffixText : name;
+        if (opalLowercase.getValue()) {
+            full = full.toLowerCase();
+            if (row.suffixText != null) row.suffixText = row.suffixText.toLowerCase();
+        }
+        row.nameText = row.suffixText != null ? full.substring(0, full.length() - row.suffixText.length()) : full;
+        Font font = opalFont();
+        row.width = font != null ? SkiaRenderer.getStringWidth(full, font) : 0f;
+    }
+
+
+    private static int opalThemeFirst() {
+        HUD hud = instance.getModuleManager().getModule(HUD.class);
+        return hud != null ? hud.getMainColor().getValue().getRGB() : new Color(45, 191, 254).getRGB();
+    }
+
+    private static int opalThemeSecond() {
+        HUD hud = instance.getModuleManager().getModule(HUD.class);
+        return hud != null ? hud.getSecondColor().getValue().getRGB() : new Color(36, 153, 203).getRGB();
+    }
+
+
+    private static int opalWaveColor(int index) {
+        long raw = System.currentTimeMillis() / 6L - index * 20L;
+        int angle = (int) (((raw % 360L) + 360L) % 360L);
+        angle = (angle >= 180 ? 360 - angle : angle) * 2;
+        float amount = Math.min(1f, Math.max(0f, angle / 360f));
+        return ColorUtil.interpolate(opalThemeFirst(), opalThemeSecond(), amount);
+    }
+
+
+    private static int opalShadowColor(int color) {
+        return (color & 0xFCFCFC) >> 2 | (color & 0xFF000000);
+    }
+
+
+    private boolean opalCategoryVisible(Module m) {
+        if (m.getCategory() == Category.HUD) return false;
+        return opalCategories.isEnabled(m.getCategory().getName());
+    }
+
+
+    private static final int RISE_TAG_GRAY = 0xFFCCCCCC;
+    private static final float RISE_EDGE_OFFSET = 10f;
+    private static final float RISE_SLIDE_FACTOR = 0.015f;
+
+
+    private static final class RiseEntry {
+        final Module module;
+        float x = 5000f, y = 0f;
+        float tx, ty;
+        float animationTime;
+        String displayName = "";
+        String displayTag = "";
+        boolean hasTag;
+        float nameWidth, tagWidth;
+
+        RiseEntry(Module module) {
+            this.module = module;
+        }
+    }
+
+    private final Map<Module, RiseEntry> riseEntries = new HashMap<>();
+    private long riseLastFrame = System.currentTimeMillis();
+
+
+    private Font riseFont() {
+        Font font = riseFontMode.is("Minecraft")
+                ? SkiaFontManager.getFont("nitro-minecraft", 9f)
+                : SkiaFontManager.getFont("rise-productsans-regular", 9f);
+        return font != null ? font : SkiaFontManager.getInterMedium(9f);
+    }
+
+
+    private float riseSpacing(Font font) {
+        return font.getMetrics().getHeight() + (riseFontMode.is("Minecraft") ? 2f : 0f);
+    }
+
+
+    private float riseD2() {
+        return riseFontMode.is("Minecraft") ? 3.5f : 2f;
+    }
+
+
+    private RiseThemes.Theme riseThemeValue() {
+        String name = riseTheme.getValue();
+        for (RiseThemes.Theme t : RiseThemes.Theme.values()) {
+            if (t.getThemeName().equals(name)) return t;
+        }
+        return RiseThemes.Theme.BLEND;
+    }
+
+
+    private static Color riseThemeFirst(RiseThemes.Theme t) {
+        return t.getFirst() != null ? t.getFirst() : t.getAccentColor(0, 0);
+    }
+
+    private static Color riseThemeSecond(RiseThemes.Theme t) {
+        return t.getSecond() != null ? t.getSecond() : t.getAccentColor(0, 0);
+    }
+
+
+    private int riseEntryColor(RiseThemes.Theme theme, float y) {
+        if (riseColorMode.is("Static")) {
+            return riseThemeFirst(theme).getRGB();
+        }
+        if (riseColorMode.is("Breathe")) {
+            return RiseThemes.blend(riseThemeFirst(theme), riseThemeSecond(theme),
+                    RiseThemes.breatheFactor()).getRGB();
+        }
+        return theme.getAccentColor(0, y).getRGB();
+    }
+
+
+    private boolean riseShouldShow(Module m) {
+        if (riseModulesToShow.is("Exclude Render")) return m.getCategory() != Category.Render;
+        if (riseModulesToShow.is("Only Bound")) return m.getKey() > 0;
+        return true;
+    }
+
+
+    private void riseUpdateText(RiseEntry e, Font font) {
+        String tag = e.module.getSuffix();
+        e.hasTag = tag != null && !tag.isEmpty() && riseSuffix.getValue();
+        String name = e.module.getName();
+        if (riseLowercase.getValue()) {
+            name = name.toLowerCase();
+            if (e.hasTag) tag = tag.toLowerCase();
+        }
+        if (riseRemoveSpaces.getValue()) {
+            name = name.replace(" ", "");
+            if (e.hasTag) tag = tag.replace(" ", "");
+        }
+        e.displayName = name;
+        e.displayTag = e.hasTag ? tag : "";
+        e.nameWidth = SkiaRenderer.getStringWidth(name, font);
+        e.tagWidth = e.hasTag ? SkiaRenderer.getStringWidth(e.displayTag, font) + 3f : 0f;
+    }
 
 
     private static final int BG = new Color(32, 32, 32, 100).getRGB();
@@ -98,7 +334,7 @@ public class ArrayListModule extends HUDModule {
 
     private static final class Row {
         final Module module;
-        final Animation slide = new Animation(Easings.EXPO_OUT, 300L);  // 0=就位 1=滑出
+        final Animation slide = new Animation(Easings.EXPO_OUT, 300L);
         final Animation alpha = new Animation(Easings.QUAD_OUT, 200L);
         float yCur;
         float yTarget;
@@ -119,30 +355,30 @@ public class ArrayListModule extends HUDModule {
     private final Consumer<RenderSkiaEvent> renderListener = this::onRender;
     private long lastFrame = System.currentTimeMillis();
 
-    // ===== Nitro 常量（ModuleList 照抄规格）=====
-    private static final int NITRO_BG = 0x5A000000;        // Nitro bgColor = (0,0,0,90)
-    private static final int NITRO_TAG_GRAY = 0xFFAAAAAA;  // MC §7 gray（Nitro "§7 " tag 前缀）
 
-    /** Outline 渐变端点 A（Nitro HUD.BEGIN_COLOR 语义 = Eastern HUD mainColor） */
+    private static final int NITRO_BG = 0x5A000000;
+    private static final int NITRO_TAG_GRAY = 0xFFAAAAAA;
+
+
     private static int nitroGradientA(float alpha) {
         HUD hud = instance.getModuleManager().getModule(HUD.class);
         int c = hud != null ? hud.getMainColor().getValue().getRGB() : 0xFF1FA2FF;
         return SkiaRenderer.multiplyAlpha(c, alpha);
     }
 
-    /** Outline 渐变端点 B（Nitro HUD.END_COLOR 语义 = Eastern HUD secondColor） */
+
     private static int nitroGradientB(float alpha) {
         HUD hud = instance.getModuleManager().getModule(HUD.class);
         int c = hud != null ? hud.getSecondColor().getValue().getRGB() : 0xFFA6FFCB;
         return SkiaRenderer.multiplyAlpha(c, alpha);
     }
 
-    /** Nitro 行（渲染期布局数据） */
+
     private record NitroRow(String name, String tag, float width, float output, float y) {}
 
     private record NitroLayout(float maxW, float totalH, List<NitroRow> rows) {}
 
-    /** Nitro Module.scaleAnim 等价：每模块 0.15s LINEAR 出现/消失动画（初始 0，Nitro 行为） */
+
     private final Map<Module, Animation> nitroAnims = new HashMap<>();
 
     private Animation nitroAnim(Module m) {
@@ -153,12 +389,7 @@ public class ArrayListModule extends HUDModule {
         });
     }
 
-    /**
-     * Nitro 字体：Minecraft Font 开关切换 FontSet.MINECRAFT / FontSet.MISANS。
-     * SkiaFontRenderer 实际渲染字号 = 参数 × 0.5（SkiaFontRenderer 源码缺失，
-     * 由 Scoreboard lineHeight=10 配 18 号字、ModuleList 行高 10-15 配字号 16-26、
-     * Watermark 20px 条配 26 号 icon、MINECRAFT 18→9px=MC 原生字号交叉验证）
-     */
+
     private Font nitroFont() {
         float size = nitroFontSize.getValue() * 0.5f;
         Font font = nitroAddon.isEnabled("Minecraft Font")
@@ -167,12 +398,12 @@ public class ArrayListModule extends HUDModule {
         return font != null ? font : SkiaFontManager.getMedium(size);
     }
 
-    /** Nitro getRenderName 名字段：Break Name 开启时 CamelCase 断词（"AutoClicker"→"Auto Clicker"） */
+
     private String nitroNameText(Module m) {
         return nitroAddon.isEnabled("Break Name") ? breakName(m.getName()) : m.getName();
     }
 
-    /** Nitro Module.getBreakName（源码缺失，客户端通用惯例：小写→大写边界插空格） */
+
     private static String breakName(String name) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < name.length(); i++) {
@@ -185,11 +416,7 @@ public class ArrayListModule extends HUDModule {
         return sb.toString();
     }
 
-    /**
-     * Nitro tag 字段（ModuleList.getRenderName 1:1）：
-     * 非 None 时 append "§7 " + String.format(style, tag)；Custom 模板附尾空格。
-     * §7 颜色码渲染不可见 → 返回可见文本 " " + formatted（绘制时 tag 段用 §7 灰色）。
-     */
+
     private String nitroTagText(Module m) {
         String tag = m.getSuffix();
         if (tag == null || tag.isEmpty() || nitroTagStyles.is("None")) return null;
@@ -199,7 +426,7 @@ public class ArrayListModule extends HUDModule {
         return " " + formatted;
     }
 
-    /** Nitro 渲染名总宽（名字 + tag，排序与行宽共用） */
+
     private float nitroTextWidth(Module m, Font font) {
         float w = SkiaRenderer.getStringWidth(nitroNameText(m), font);
         String tag = nitroTagText(m);
@@ -209,8 +436,8 @@ public class ArrayListModule extends HUDModule {
 
     public ArrayListModule() {
         super("ArrayList", "Shows enabled modules.", 0.985f, 0.15f);
-        // Nitro 样式：设置项完全用 Nitro 的，隐藏基类 Eastern 通用设置
-        baseSettingsVisible = () -> !style.is("Nitro");
+
+        baseSettingsVisible = () -> !style.is("Nitro") && !style.is("Rise");
     }
 
     @Override
@@ -251,15 +478,18 @@ public class ArrayListModule extends HUDModule {
     private void onRender(RenderSkiaEvent event) {
         MinecraftClient client = event.client();
         if (client == null || client.getWindow() == null || client.player == null || client.world == null) return;
-        if (client.currentScreen != null) {
-            if (client.currentScreen instanceof com.eastern.ui.hud.HUDDesignerScreen) return;
-            if (!(client.currentScreen instanceof net.minecraft.client.gui.screen.ChatScreen)
-                    && !(client.currentScreen instanceof com.eastern.ui.clickgui.ClickGuiScreen)
-                    && !(client.currentScreen instanceof com.eastern.ui.oneconfig.OneConfigStyleGuiScreen)) return;
-        }
+        if (!isHudVisible(client)) return;
 
         if (style.is("Nitro")) {
             renderNitro(client);
+            return;
+        }
+        if (style.is("Opal")) {
+            renderOpal(client);
+            return;
+        }
+        if (style.is("Rise")) {
+            renderRise(client);
             return;
         }
 
@@ -276,7 +506,7 @@ public class ArrayListModule extends HUDModule {
         List<Module> enabled = new ArrayList<>();
         for (Module m : instance.getModuleManager().getModuleMap().values()) {
             if (m == this || !m.isEnabled()) continue;
-            if (m.getCategory() == Category.HUD) continue; // HUD 模块不显示（含本模块）
+            if (m.getCategory() == Category.HUD) continue;
             if (noRender.getValue() && m.getCategory() == Category.Render) continue;
             enabled.add(m);
         }
@@ -349,7 +579,7 @@ public class ArrayListModule extends HUDModule {
                     for (Row row : draw) {
                         float alpha = row.alpha.getValue();
                         if (alpha <= 0.01f) continue;
-                        float w = row.widthCache * alpha;   // 背景随 alpha 生长/收缩
+                        float w = row.widthCache * alpha;
                         float rx = right ? -w : 0f;
                         float ry = row.yCur;
                         pb.addRect(Rect.makeXYWH(rx, ry, w, rowH + 1f));
@@ -392,7 +622,7 @@ public class ArrayListModule extends HUDModule {
                 float y = row.yCur;
                 float slideOff = row.slide.getValue() * SLIDE * fontSize * (right ? 1f : -1f);
                 float textLeft = (right ? -row.widthCache + PAD_L * fontSize : PAD_L * fontSize) + slideOff;
-                float maybeY = y + rowH / 2f + textH / 2f;   // 基线 = 行中心 + capHeight/2
+                float maybeY = y + rowH / 2f + textH / 2f;
 
                 int colour = SkiaRenderer.multiplyAlpha(rowColor(maybeY, index), alpha);
                 SkiaRenderer.drawString(canvas, row.textCache, textLeft, maybeY, font, colour);
@@ -409,7 +639,7 @@ public class ArrayListModule extends HUDModule {
         if (backdrop != null) backdrop.close();
     }
 
-    // ========== Nitro 样式渲染（Nitro ui/widget/impl/ModuleList.java 1:1）==========
+
 
     private void renderNitro(MinecraftClient client) {
         Font font = nitroFont();
@@ -419,7 +649,7 @@ public class ArrayListModule extends HUDModule {
         boolean right = getX(screenW) >= screenW / 2f;
         float spacing = nitroSpacing.getValue();
 
-        // Nitro onTick 过滤：enabled 或消失动画未完成的模块（!(instanceof Widget) = 排除 HUD 类）
+
         List<Module> modules = new ArrayList<>();
         for (Module m : instance.getModuleManager().getModuleMap().values()) {
             if (m == this || m.getCategory() == Category.HUD) continue;
@@ -428,20 +658,20 @@ public class ArrayListModule extends HUDModule {
         }
         modules.sort(Comparator.comparingDouble(m -> -nitroTextWidth(m, font)));
 
-        // 布局（Nitro render：output 驱动行高生长，行 y 用累进前的 offsetY）
+
         List<NitroRow> draw = new ArrayList<>();
         float offsetY = 0f;
         for (Module m : modules) {
             Animation anim = nitroAnims.get(m);
-            anim.animate(m.isEnabled() ? 1f : 0f);   // Nitro: animate(enabled?1:0, 0.15, LINEAR)
+            anim.animate(m.isEnabled() ? 1f : 0f);
             float output = anim.getValue();
-            float width = nitroTextWidth(m, font) + 5f;   // Nitro: getStringWidth(renderName) + 5
+            float width = nitroTextWidth(m, font) + 5f;
             if (output > 0.01f) {
                 draw.add(new NitroRow(nitroNameText(m), nitroTagText(m), width, output, offsetY));
             }
-            offsetY += spacing * output;            // Nitro: offsetY += height * output
+            offsetY += spacing * output;
         }
-        // 清理：已禁用且动画收敛的条目（Nitro 靠 isDone 过滤，map 挂 Module 上无泄漏）
+
         nitroAnims.keySet().removeIf(m -> !m.isEnabled() && !nitroAnims.get(m).isRunning());
         if (draw.isEmpty()) return;
 
@@ -450,7 +680,7 @@ public class ArrayListModule extends HUDModule {
         float windowScale = (float) client.getWindow().getScaleFactor();
         float hudScale = getScale();
 
-        // Nitro RenderUtil.blur(matrices, x, y, w, h, 0f, 5f, output) → Eastern backdrop blur 等价（半径 5 = Nitro 规格）
+
         Surface surface = SkiaRenderer.getSurface();
         Image backdrop = nitroAddon.isEnabled("Blur") && surface != null
                 ? BlurUtil.captureBackbuffer(surface.getWidth(), surface.getHeight()) : null;
@@ -463,15 +693,15 @@ public class ArrayListModule extends HUDModule {
             canvas.translate(originX, originY);
             canvas.scale(hudScale, hudScale);
 
-            // ---- 背景/blur 合并单次绘制（union path）----
-            // 逐行调用 drawCapturedBackbuffer（resetMatrix 全屏铺满 + ImageFilter blur）时，
-            // filter 的 saveLayer bounds 会向四周扩展 blur 半径，相邻行的淡出边缘互相叠透 →
-            // 重叠处两层半透明（bg+blur）叠加变深。合并为一次 clip + 一次 blur + 一次 bg，
-            // 每像素只画一次（Eastern 原有 style 的成熟模式）。
+
+
+
+
+
             if (nitroAddon.isEnabled("Background") || backdrop != null) {
                 try (PathBuilder pb = new PathBuilder()) {
                     for (NitroRow row : draw) {
-                        float w = row.width() * row.output();   // 中心水平锚点：宽度随动画收缩
+                        float w = row.width() * row.output();
                         float cx = (right ? -row.width() : 0f) + row.width() / 2f;
                         pb.addRect(Rect.makeXYWH(cx - w / 2f, row.y(), w, spacing * row.output()));
                     }
@@ -485,8 +715,8 @@ public class ArrayListModule extends HUDModule {
                             SkiaRenderer.drawRect(canvas, -4096f, -4096f, 8192f, 8192f, NITRO_BG);
                         }
                         canvas.restore();
-                        // Outline：整个阶梯形背景外围一圈（union path 描边——相邻行的公共边在 union 后消失，
-                        // 只留阶梯外轮廓；Nitro 描边惯例 = 垂直渐变 1px，Spotify/RoundedTargetHUD 同款）
+
+
                         if (nitroAddon.isEnabled("Outline")) {
                             io.github.humbleui.types.Rect bounds = union.getBounds();
                             try (Paint op = new Paint();
@@ -506,7 +736,7 @@ public class ArrayListModule extends HUDModule {
                 }
             }
 
-            // ---- 文字/右栏逐行绘制（各自 scale 动画；右屏 x=-width 左屏 x=0，锚点=行对齐缘）----
+
             int index = 0;
             for (NitroRow row : draw) {
                 drawNitroRow(canvas, row, right ? -row.width() : 0f, spacing, font, index, 1f);
@@ -518,46 +748,40 @@ public class ArrayListModule extends HUDModule {
         if (backdrop != null) backdrop.close();
     }
 
-    /**
-     * Nitro 行绘制（ModuleList.render 逐行照抄）。
-     * <p>
-     * Nitro 对齐：widget 在左半屏 x=getX()（左对齐）；右半屏 x=getX()-width+getWidth()（右缘对齐）。
-     * Eastern 局部坐标：右对齐右缘=0 → x=-width。
-     * Nitro 文字 y 为 top 语义（getHalfHeight=height/2）→ baseline = top - ascent。
-     */
+
     private void drawNitroRow(Canvas canvas, NitroRow row, float x, float height,
                               Font font, int index, float alpha) {
         float output = row.output();
         float width = row.width();
         float y = row.y();
 
-        // Nitro skiaContext.startScale 等价缩放（顶边中心锚点：水平 Q 弹、垂直从顶生长；
-        // 背景/blur 已合并 union 单次绘制，见 renderNitro）
+
+
         canvas.save();
         float cx = x + width / 2f;
         canvas.translate(cx * (1f - output), y * (1f - output));
         canvas.scale(output, output);
 
-        // 文字颜色（Nitro: Theme.getClientColor(modules.indexOf(module)) = 循环 index）
+
         int color = ColorUtil.applyOpacity(NitroTheme.getClientColor(index), output * alpha);
 
-        // Right Bar（Nitro: drawRect(x+width, y, 1, height, applyOpacity(color, output))）
+
         if (nitroAddon.isEnabled("Right Bar")) {
             SkiaRenderer.drawRect(canvas, x + width, y, 1f, height, color);
         }
 
-        // 文字水平居中（Nitro: x + width/2 - strW/2）
+
         String name = row.name();
         float nameW = SkiaRenderer.getStringWidth(name, font);
         String tag = row.tag();
         float totalW = nameW + (tag != null ? SkiaRenderer.getStringWidth(tag, font) : 0f);
         float textLeft = x + width / 2f - totalW / 2f;
-        // 垂直居中（Nitro: y + height/2 - getHalfHeight()；halfHeight=紧凑半字高 → capHeight 居中）
+
         float baseline = y + height / 2f + font.getMetrics().getCapHeight() / 2f;
         int tagColor = ColorUtil.applyOpacity(NITRO_TAG_GRAY, output * alpha);
 
         if (nitroAddon.isEnabled("Glow")) {
-            // Nitro Glow：MaskFilter SOLID blur 5（发光+实心一体，单次绘制）
+
             try (Paint paint = new Paint()) {
                 paint.setAntiAlias(true);
                 paint.setColor(color);
@@ -571,7 +795,7 @@ public class ArrayListModule extends HUDModule {
         } else {
             boolean fontShadow = nitroAddon.isEnabled("Font Shadow");
             if (fontShadow) {
-                // Nitro IFontRenderer.drawStringWithFade shadow 分支：(+0.5, +0.5) 偏移
+
                 SkiaRenderer.drawString(canvas, name, textLeft + 0.5f, baseline + 0.5f, font,
                         SkiaRenderer.multiplyAlpha(0xFF000000, output * alpha));
             }
@@ -589,6 +813,354 @@ public class ArrayListModule extends HUDModule {
     }
 
 
+
+
+    private void renderOpal(MinecraftClient client) {
+        Font font = opalFont();
+        if (font == null) return;
+
+        float screenW = client.getWindow().getScaledWidth();
+        boolean right = getX(screenW) >= screenW / 2f;
+
+
+        List<Module> modules = new ArrayList<>();
+        for (Module m : instance.getModuleManager().getModuleMap().values()) {
+            if (m == this || m.isHidden()) continue;
+            OpalRow row = opalRows.get(m);
+            boolean animating = row != null && (row.x.isRunning() || row.y.isRunning() || row.h.isRunning());
+            if ((m.isEnabled() || animating) && opalCategoryVisible(m)) modules.add(m);
+        }
+
+        for (Module m : modules) {
+            OpalRow row = opalRows.computeIfAbsent(m, OpalRow::new);
+            opalUpdateText(row);
+        }
+        modules.sort((a, b) -> Float.compare(
+                opalRows.containsKey(b) ? opalRows.get(b).width : 0f,
+                opalRows.containsKey(a) ? opalRows.get(a).width : 0f));
+
+
+
+        int index = 0;
+        for (Module m : modules) {
+            OpalRow row = opalRows.get(m);
+            boolean visible = m.isEnabled();
+            if (visible) {
+                float yTarget = index * opalOffset();
+                if (!row.yInit) {
+                    row.y.setValue(yTarget);
+                    row.yInit = true;
+                }
+                row.y.animate(yTarget);
+                index++;
+            }
+            row.x.animate(visible ? 0f : 1f);
+            row.h.animate(visible ? 1f : 0f);
+        }
+
+        opalRows.keySet().removeIf(m -> {
+            OpalRow row = opalRows.get(m);
+            return !m.isEnabled() && !row.x.isRunning() && !row.h.isRunning() && row.x.getValue() >= 0.99f;
+        });
+
+        List<OpalRow> draw = new ArrayList<>();
+        for (Module m : modules) {
+            OpalRow row = opalRows.get(m);
+            if (row != null && row.x.getValue() < 0.995f) draw.add(row);
+        }
+        if (draw.isEmpty()) return;
+
+        float originX = getX(screenW);
+        float originY = getY(client.getWindow().getScaledHeight());
+        float windowScale = (float) client.getWindow().getScaleFactor();
+        float hudScale = getScale();
+
+
+        Surface surface = SkiaRenderer.getSurface();
+        Image backdrop = isBlurEnabled() && surface != null
+                ? BlurUtil.captureBackbuffer(surface.getWidth(), surface.getHeight()) : null;
+        int fbW = surface != null ? surface.getWidth() : 0;
+        int fbH = surface != null ? surface.getHeight() : 0;
+
+        SkiaRenderer.render(canvas -> {
+            canvas.save();
+            canvas.scale(windowScale, windowScale);
+            canvas.translate(originX, originY);
+            canvas.scale(hudScale, hudScale);
+
+
+            try (PathBuilder pb = new PathBuilder()) {
+                for (OpalRow row : draw) {
+                    float w = row.width + OPAL_BG_PAD;
+                    float dx = row.x.getValue() * (row.width + 8f) * (right ? 1f : -1f);
+                    float bx = right ? -w + dx : dx;
+                    pb.addRect(Rect.makeXYWH(bx, row.y.getValue(), w, opalOffset()));
+                }
+                try (Path union = pb.build()) {
+                    canvas.save();
+                    canvas.clipPath(union, ClipMode.INTERSECT, true);
+                    if (backdrop != null && fbW > 0 && fbH > 0) {
+                        BlurUtil.drawCapturedBackbuffer(canvas, backdrop, fbW, fbH, getBlurRadius(), 1f);
+                    }
+                    SkiaRenderer.drawRect(canvas, -4096f, -4096f, 8192f, 8192f, OPAL_BG);
+                    canvas.restore();
+                }
+            }
+
+
+            int colorIndex = 0;
+            for (OpalRow row : draw) {
+                drawOpalRow(canvas, row, right, font, colorIndex);
+                colorIndex++;
+            }
+            canvas.restore();
+        });
+
+        if (backdrop != null) backdrop.close();
+    }
+
+
+    private void drawOpalRow(Canvas canvas, OpalRow row, boolean right, Font font, int index) {
+        float fontSize = opalFontSize.getValue();
+        float w = row.width + OPAL_BG_PAD;
+        float y = row.y.getValue();
+        float dx = row.x.getValue() * (row.width + 8f) * (right ? 1f : -1f);
+        int color = opalWaveColor(index);
+
+        String barMode = opalBarMode.getValue();
+
+        float baseline = y + fontSize + 1f;
+
+        float textEdge = barMode.equals("Left") ? 2f : barMode.equals("Right") ? 4.25f : 3.5f;
+
+        float textLeft;
+        if (right) {
+
+            textLeft = -textEdge - row.width + dx;
+        } else {
+
+            textLeft = textEdge + dx;
+        }
+
+
+        if (!barMode.equals("None")) {
+            float barX;
+            if (right) {
+                barX = barMode.equals("Left") ? -w + 2f + dx : -2.5f + dx;
+            } else {
+
+                barX = barMode.equals("Left") ? 2f + dx : w - 2.5f + dx;
+            }
+            SkiaRenderer.drawRRect(canvas, barX + 0.5f, y + 2.5f, 1f, fontSize, 1f, opalShadowColor(color));
+            SkiaRenderer.drawRRect(canvas, barX, y + 2f, 1f, fontSize, 1f, color);
+        }
+
+
+        int shadow = 0x40000000;
+        SkiaRenderer.drawString(canvas, row.nameText, textLeft + 1f, baseline + 1f, font, shadow);
+        SkiaRenderer.drawString(canvas, row.nameText, textLeft, baseline, font, color);
+        if (row.suffixText != null) {
+            float sx = textLeft + SkiaRenderer.getStringWidth(row.nameText, font);
+            SkiaRenderer.drawString(canvas, row.suffixText, sx + 1f, baseline + 1f, font, shadow);
+            SkiaRenderer.drawString(canvas, row.suffixText, sx, baseline, font, OPAL_SUFFIX_GRAY);
+        }
+    }
+
+
+
+
+    private void renderRise(MinecraftClient client) {
+        Font font = riseFont();
+        if (font == null) return;
+
+        float screenW = client.getWindow().getScaledWidth();
+        boolean right = getX(screenW) >= screenW / 2f;
+        float moduleSpacing = riseSpacing(font);
+        float d2 = riseD2();
+
+        long now = System.currentTimeMillis();
+        float dt = Math.min(50f, now - riseLastFrame);
+        riseLastFrame = now;
+
+
+        List<RiseEntry> active = new ArrayList<>();
+        for (Module m : instance.getModuleManager().getModuleMap().values()) {
+            if (m == this || m.getCategory() == Category.HUD) continue;
+            if (!riseShouldShow(m)) continue;
+            RiseEntry e = riseEntries.computeIfAbsent(m, RiseEntry::new);
+            if (e.animationTime != 0f || m.isEnabled()) active.add(e);
+        }
+        if (active.isEmpty()) return;
+
+
+        for (RiseEntry e : active) {
+            riseUpdateText(e, font);
+        }
+        active.sort((a, b) -> Float.compare(b.nameWidth + b.tagWidth, a.nameWidth + a.tagWidth));
+
+
+        float adv = dt / 100f;
+        for (RiseEntry e : riseEntries.values()) {
+            e.animationTime = e.module.isEnabled()
+                    ? Math.min(e.animationTime + adv, 10f)
+                    : Math.max(e.animationTime - adv, 0f);
+        }
+
+
+
+
+        float yAcc = 0f;
+        float slideK = Math.min(1f, RISE_SLIDE_FACTOR * dt);
+        for (RiseEntry e : active) {
+            if (e.animationTime == 0f) continue;
+            float w = e.nameWidth + e.tagWidth;
+            boolean occupying = e.module.isEnabled() || e.animationTime >= 10f;
+            e.tx = right ? -(w + 4f) : d2;
+            if (!occupying) {
+                e.tx += right ? (2f * w + RISE_EDGE_OFFSET) : -(2f * w + RISE_EDGE_OFFSET);
+            }
+            e.ty = yAcc;
+            if (occupying) yAcc += moduleSpacing;
+
+            if (Math.abs(e.x - e.tx) <= 0.5f && Math.abs(e.y - e.ty) <= 0.5f
+                    && (e.animationTime == 0f || e.animationTime == 10f)) {
+                e.x = e.tx;
+                e.y = e.ty;
+            } else {
+                e.x += (e.tx - e.x) * slideK;
+                e.y += (e.ty - e.y) * slideK;
+            }
+        }
+
+        float originX = getX(screenW);
+        float originY = getY(client.getWindow().getScaledHeight());
+        float windowScale = (float) client.getWindow().getScaleFactor();
+        float hudScale = getScale();
+        RiseThemes.Theme theme = riseThemeValue();
+
+
+        Surface surface = SkiaRenderer.getSurface();
+        Image backdrop = riseBackground.is("Normal") && surface != null
+                ? BlurUtil.captureBackbuffer(surface.getWidth(), surface.getHeight()) : null;
+        int fbW = surface != null ? surface.getWidth() : 0;
+        int fbH = surface != null ? surface.getHeight() : 0;
+
+        SkiaRenderer.render(canvas -> {
+            canvas.save();
+            canvas.scale(windowScale, windowScale);
+            canvas.translate(originX, originY);
+            canvas.scale(hudScale, hudScale);
+
+
+            if (riseBackground.is("Normal")) {
+                try (PathBuilder pb = new PathBuilder()) {
+                    boolean any = false;
+                    for (RiseEntry e : active) {
+                        if (e.animationTime == 0f) continue;
+                        float w = e.nameWidth + e.tagWidth + 3f + d2;
+                        float bx = e.x - d2 + (riseFontMode.is("Minecraft") ? 0.5f : 0f);
+                        pb.addRect(Rect.makeXYWH(bx, e.y - 3f, w, moduleSpacing));
+                        any = true;
+                    }
+                    if (any) {
+                        try (Path union = pb.build()) {
+                            canvas.save();
+                            canvas.clipPath(union, ClipMode.INTERSECT, true);
+                            if (backdrop != null && fbW > 0 && fbH > 0) {
+                                BlurUtil.drawCapturedBackbuffer(canvas, backdrop, fbW, fbH, 5f, 1f);
+                            }
+                            int bgAlpha = (int) Math.max(0f, Math.min(255f, riseBackgroundAlpha.getValue()));
+                            SkiaRenderer.drawRect(canvas, -4096f, -4096f, 8192f, 8192f, bgAlpha << 24);
+                            canvas.restore();
+                        }
+                    }
+                }
+            }
+
+
+            for (RiseEntry e : active) {
+                if (e.animationTime == 0f) continue;
+                drawRiseEntry(canvas, e, font, theme, 1f);
+            }
+            canvas.restore();
+        });
+
+        if (backdrop != null) backdrop.close();
+    }
+
+
+    private void drawRiseEntry(Canvas canvas, RiseEntry e, Font font, RiseThemes.Theme theme, float alpha) {
+        int color = SkiaRenderer.multiplyAlpha(riseEntryColor(theme, e.y), alpha);
+        int tagColor = SkiaRenderer.multiplyAlpha(RISE_TAG_GRAY, alpha);
+        float x = e.x;
+
+
+        float bgCenter = e.y - 3f + riseSpacing(font) / 2f;
+        float baseline = bgCenter + font.getMetrics().getCapHeight() / 2f;
+        float tagX = x + e.nameWidth + 3f;
+
+
+        if (riseShaderEffect.is("Glow")) {
+            try (Paint glow = new Paint()) {
+                glow.setAntiAlias(true);
+                glow.setMaskFilter(MaskFilter.makeBlur(FilterBlurMode.NORMAL, 5f));
+                glow.setColor(color);
+                canvas.drawString(e.displayName, x + 0.5f, baseline, font, glow);
+                if (e.hasTag) {
+                    glow.setColor(tagColor);
+                    canvas.drawString(e.displayTag, tagX + 0.5f, baseline, font, glow);
+                }
+            }
+        } else {
+            try (Paint shadow = new Paint()) {
+                shadow.setAntiAlias(true);
+                shadow.setMaskFilter(MaskFilter.makeBlur(FilterBlurMode.NORMAL, 4f));
+                int black = SkiaRenderer.multiplyAlpha(0xFF000000, alpha);
+                shadow.setColor(black);
+                canvas.drawString(e.displayName, x, baseline, font, shadow);
+                if (e.hasTag) {
+                    canvas.drawString(e.displayTag, tagX, baseline, font, shadow);
+                }
+            }
+        }
+
+
+        if (riseDropShadow.getValue()) {
+            int ds = SkiaRenderer.multiplyAlpha(0xFF000000, alpha);
+            SkiaRenderer.drawString(canvas, e.displayName, x + 0.5f, baseline + 0.5f, font, ds);
+            if (e.hasTag) {
+                SkiaRenderer.drawString(canvas, e.displayTag, tagX + 0.5f, baseline + 0.5f, font, ds);
+            }
+        }
+
+
+        SkiaRenderer.drawString(canvas, e.displayName, x, baseline, font, color);
+        if (e.hasTag) {
+            SkiaRenderer.drawString(canvas, e.displayTag, tagX, baseline, font, tagColor);
+        }
+
+
+        if (riseSidebar.getValue()) {
+            float sbx = x + e.nameWidth + e.tagWidth + 2f;
+            float sby = e.y - 1.5f;
+            if (riseShaderEffect.is("Glow")) {
+                try (Paint sp = new Paint()) {
+                    sp.setAntiAlias(true);
+                    sp.setColor(color);
+                    sp.setMaskFilter(MaskFilter.makeBlur(FilterBlurMode.NORMAL, 5f));
+                    canvas.drawRRect(RRect.makeXYWH(sbx, sby, 2f, 9f, 1f), sp);
+                }
+            } else {
+                try (Paint sp = new Paint()) {
+                    sp.setAntiAlias(true);
+                    sp.setColor(SkiaRenderer.multiplyAlpha(0xFF000000, alpha));
+                    sp.setMaskFilter(MaskFilter.makeBlur(FilterBlurMode.NORMAL, 4f));
+                    canvas.drawRRect(RRect.makeXYWH(sbx, sby, 2f, 9f, 1f), sp);
+                }
+            }
+            SkiaRenderer.drawRRect(canvas, sbx, sby, 2f, 9f, 1f, color);
+        }
+    }
 
     private int getRainbow(int speed, int offset, float s) {
         float hue = (float) ((System.currentTimeMillis() / 10D * customSpeed.getValue().doubleValue() + offset) % speed);
@@ -629,7 +1201,7 @@ public class ArrayListModule extends HUDModule {
         if (colorValue.is("LightRainbow")) return getRainbow(6000, (int) (maybeY * 30), 0.55f);
         if (colorValue.is("Astolfo")) return getGradientOffset(new Color(255, 60, 234), new Color(27, 179, 255), base);
         if (colorValue.is("Weird")) return getGradientOffset(new Color(128, 171, 255), new Color(160, 72, 255), base);
-        return getGradientOffset(new Color(255, 129, 202), new Color(255, 15, 0), base);  // Valentine
+        return getGradientOffset(new Color(255, 129, 202), new Color(255, 15, 0), base);
     }
 
 
@@ -637,7 +1209,58 @@ public class ArrayListModule extends HUDModule {
     private record LayoutRow(String text, float width, float y) {}
     private record Layout(float maxW, float totalH, List<LayoutRow> rows) {}
 
-    /** Nitro EditHUD 布局（稳定态：output=1，无动画） */
+
+    private record OpalLayout(float maxW, float totalH, List<OpalRow> rows) {}
+
+    private OpalLayout computeOpalLayout() {
+        Font font = opalFont();
+        if (font == null) return new OpalLayout(0f, 0f, List.of());
+
+        List<Module> modules = new ArrayList<>();
+        for (Module m : instance.getModuleManager().getModuleMap().values()) {
+            if (m == this || m.isHidden()) continue;
+            if (m.isEnabled() && opalCategoryVisible(m)) modules.add(m);
+        }
+        List<OpalRow> out = new ArrayList<>(modules.size());
+        float maxW = 0f;
+        for (Module m : modules) {
+            OpalRow row = new OpalRow(m);
+            opalUpdateText(row);
+            maxW = Math.max(maxW, row.width + OPAL_BG_PAD);
+            out.add(row);
+        }
+        out.sort((a, b) -> Float.compare(b.width, a.width));
+        return new OpalLayout(maxW, out.size() * opalOffset(), out);
+    }
+
+
+    private record RiseLayout(float maxW, float totalH, List<RiseEntry> rows) {}
+
+    private RiseLayout computeRiseLayout() {
+        Font font = riseFont();
+        if (font == null) return new RiseLayout(0f, 0f, List.of());
+        float spacing = riseSpacing(font);
+        float d2 = riseD2();
+
+        List<RiseEntry> rows = new ArrayList<>();
+        for (Module m : instance.getModuleManager().getModuleMap().values()) {
+            if (m == this || m.getCategory() == Category.HUD) continue;
+            if (!m.isEnabled() || !riseShouldShow(m)) continue;
+            RiseEntry e = new RiseEntry(m);
+            riseUpdateText(e, font);
+            rows.add(e);
+        }
+        rows.sort((a, b) -> Float.compare(b.nameWidth + b.tagWidth, a.nameWidth + a.tagWidth));
+
+        float maxTotal = 0f;
+        for (RiseEntry e : rows) {
+            maxTotal = Math.max(maxTotal, e.nameWidth + e.tagWidth);
+        }
+
+        return new RiseLayout(d2 + maxTotal + 4f, rows.size() * spacing, rows);
+    }
+
+
     private NitroLayout computeNitroLayout() {
         Font font = nitroFont();
         if (font == null) return new NitroLayout(0f, 0f, List.of());
@@ -672,7 +1295,7 @@ public class ArrayListModule extends HUDModule {
         List<Module> enabled = new ArrayList<>();
         for (Module m : instance.getModuleManager().getModuleMap().values()) {
             if (m == this || !m.isEnabled()) continue;
-            if (m.getCategory() == Category.HUD) continue; // HUD 模块不显示（含本模块）
+            if (m.getCategory() == Category.HUD) continue;
             if (noRender.getValue() && m.getCategory() == Category.Render) continue;
             enabled.add(m);
         }
@@ -698,6 +1321,12 @@ public class ArrayListModule extends HUDModule {
         if (style.is("Nitro")) {
             return Math.max(10f, computeNitroLayout().maxW * getScale());
         }
+        if (style.is("Opal")) {
+            return Math.max(10f, computeOpalLayout().maxW * getScale());
+        }
+        if (style.is("Rise")) {
+            return Math.max(10f, computeRiseLayout().maxW * getScale());
+        }
         return Math.max(10f, computeLayout().maxW * getScale());
     }
 
@@ -705,6 +1334,9 @@ public class ArrayListModule extends HUDModule {
     public float getHudHeight() {
         if (style.is("Nitro")) {
             return Math.max(10f, computeNitroLayout().totalH * getScale());
+        }
+        if (style.is("Opal")) {
+            return Math.max(10f, computeOpalLayout().totalH * getScale());
         }
         return Math.max(10f, (computeLayout().totalH + 1f) * getScale());
     }
@@ -737,6 +1369,12 @@ public class ArrayListModule extends HUDModule {
     public boolean renderDesignerPreview(Canvas canvas, float slotX, float slotY, float slotW, float slotH, float alpha) {
         if (style.is("Nitro")) {
             return renderNitroPreview(canvas, slotX, slotY, alpha);
+        }
+        if (style.is("Opal")) {
+            return renderOpalPreview(canvas, slotX, slotY, alpha);
+        }
+        if (style.is("Rise")) {
+            return renderRisePreview(canvas, slotX, slotY, alpha);
         }
         float fontSize = 12f;
         Font font = getArrayListFont(fontSize);
@@ -781,12 +1419,7 @@ public class ArrayListModule extends HUDModule {
         return true;
     }
 
-    /**
-     * Nitro EditHUD 预览（稳定态 output=1，无 backdrop blur）。
-     * 镜像语义（与 Eastern 原 style 预览同款）：slot 是拖拽框左上角坐标系，
-     * 实际渲染的 right 用负坐标（x=-width 锚右缘）属于屏幕锚点系，直接混用会跑出框外；
-     * 预览改为框内右对齐（x = maxW - width）—— 视觉镜像（行贴框右缘、右栏在最右）且内容完整在框内。
-     */
+
     private boolean renderNitroPreview(Canvas canvas, float slotX, float slotY, float alpha) {
         Font font = nitroFont();
         if (font == null) return false;
@@ -801,7 +1434,7 @@ public class ArrayListModule extends HUDModule {
         canvas.save();
         canvas.translate(slotX, slotY);
         canvas.scale(getScale(), getScale());
-        // 背景（预览无 blur；右屏镜像 = 框内右对齐）
+
         if (nitroAddon.isEnabled("Background")) {
             for (NitroRow row : layout.rows()) {
                 float bx = right ? maxW - row.width() : 0f;
@@ -813,6 +1446,96 @@ public class ArrayListModule extends HUDModule {
         for (NitroRow row : layout.rows()) {
             drawNitroRow(canvas, row, right ? maxW - row.width() : 0f, spacing, font, index, alpha);
             index++;
+        }
+        canvas.restore();
+        return true;
+    }
+
+
+    private boolean renderOpalPreview(Canvas canvas, float slotX, float slotY, float alpha) {
+        Font font = opalFont();
+        if (font == null) return false;
+        OpalLayout layout = computeOpalLayout();
+        if (layout.rows().isEmpty()) return false;
+
+        float screenW = mc.getWindow().getScaledWidth();
+        boolean right = getX(screenW) >= screenW / 2f;
+        float maxW = layout.maxW();
+        float offset = opalOffset();
+
+        canvas.save();
+        canvas.translate(slotX, slotY);
+        canvas.scale(getScale(), getScale());
+
+
+        try (PathBuilder pb = new PathBuilder()) {
+            for (int i = 0; i < layout.rows().size(); i++) {
+                OpalRow row = layout.rows().get(i);
+                float y = i * offset;
+                float bx = right ? maxW - row.width - OPAL_BG_PAD : 0f;
+                pb.addRect(Rect.makeXYWH(bx, y, row.width + OPAL_BG_PAD, offset));
+            }
+            try (Path union = pb.build()) {
+                try (Paint bp = new Paint()) {
+                    bp.setColor(SkiaRenderer.multiplyAlpha(OPAL_BG, alpha));
+                    canvas.drawPath(union, bp);
+                }
+            }
+        }
+
+
+        for (int i = 0; i < layout.rows().size(); i++) {
+            OpalRow row = layout.rows().get(i);
+            row.x.setValue(0f);
+            row.y.setValue(i * offset);
+            row.h.setValue(1f);
+
+
+            canvas.save();
+            canvas.translate(right ? maxW : 0f, 0f);
+            drawOpalRow(canvas, row, right, font, i);
+            canvas.restore();
+        }
+        canvas.restore();
+        return true;
+    }
+
+
+    private boolean renderRisePreview(Canvas canvas, float slotX, float slotY, float alpha) {
+        Font font = riseFont();
+        if (font == null) return false;
+        RiseLayout layout = computeRiseLayout();
+        if (layout.rows().isEmpty()) return false;
+
+        float screenW = mc.getWindow().getScaledWidth();
+        boolean right = getX(screenW) >= screenW / 2f;
+        float spacing = riseSpacing(font);
+        float d2 = riseD2();
+        float maxW = layout.maxW();
+        RiseThemes.Theme theme = riseThemeValue();
+
+        canvas.save();
+        canvas.translate(slotX, slotY);
+        canvas.scale(getScale(), getScale());
+
+
+        if (riseBackground.is("Normal")) {
+            int bgAlpha = (int) Math.max(0f, Math.min(255f, riseBackgroundAlpha.getValue() * alpha));
+            for (int i = 0; i < layout.rows().size(); i++) {
+                RiseEntry e = layout.rows().get(i);
+                float ex = right ? maxW - (e.nameWidth + e.tagWidth) - 4f : d2;
+                float w = e.nameWidth + e.tagWidth + 3f + d2;
+                SkiaRenderer.drawRect(canvas, ex - d2, i * spacing - 3f, w, spacing, bgAlpha << 24);
+            }
+        }
+
+
+        for (int i = 0; i < layout.rows().size(); i++) {
+            RiseEntry e = layout.rows().get(i);
+            e.animationTime = 10f;
+            e.x = right ? maxW - (e.nameWidth + e.tagWidth) - 4f : d2;
+            e.y = i * spacing;
+            drawRiseEntry(canvas, e, font, theme, alpha);
         }
         canvas.restore();
         return true;

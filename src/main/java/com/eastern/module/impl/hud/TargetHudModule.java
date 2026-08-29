@@ -69,41 +69,39 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
 
-/**
- * TargetHUD —— Southside 结构移植 + 用户定制渲染。
- * <p>
- * - targets map：攻击(AttackEvent)/Aura 目标(UpdateEvent) 时 updateTarget（reset 10s 计时）
- * - 超 1s 未更新 → 卡片 y 动画滑向 -50（向上滑出，scissor 从框顶裁剪）
- * - 超 10s → 不再绘制（map 保留）
- * - 卡片：左白竖条(1x25, y+2.5) blur8 辉光 + 名字(10px) + Health + 血量白填充
- * - 当前 Aura 目标：竖条白 255 + 辉光 150；否则 Bezier 颜色渐变过渡
- */
+
+// 目标信息卡：Aura 打谁显示谁，可跟随目标/自动堆叠，皮肤头从 GL 纹理读
 public class TargetHudModule extends HUDModule implements IMinecraft {
 
-    // ===== 设置 =====
-    /** 样式：Southside = 原有；Nitro = Nitro TargetHUD widget 移植（4 子样式） */
+
+
     public final ModeValue style = new ModeValue("Style", "Southside", "Southside", "Nitro");
     public final NumberValue radius = new NumberValue("Corner Radius", 0F, 0F, 12F, 1F, () -> style.is("Southside"));
 
-    // ===== Nitro 设置（Nitro ui/widget/impl/TargetHUD.java 1:1）=====
-    /** Nitro styles map 顺序：Modern / Basic / Rounded / Rect（默认 Modern = styles[0]） */
+
+
     public final ModeValue nitroStyle = new ModeValue("Nitro Style", "Modern",
             () -> style.is("Nitro"), "Modern", "Basic", "Rounded", "Rect");
-    /** Follow Target：Nitro 与 Southside 两风格通用（W2S 投影跟随） */
+
     public final BoolValue followTarget = new BoolValue("Follow Target", false);
-    /** Nitro shadowValue：原版定义了但 render 全部未使用（源码即如此），1:1 保留 */
+
     public final BoolValue nitroShadowValue = new BoolValue("Shadow", true, () -> style.is("Nitro"));
 
-    // ===== Southside TargetHud 原版几何 =====
-    private static final float HUD_W = 110f;        // 最小卡宽（getWidth）
-    private static final float HUD_H = 35f;         // getHeight
-    private static final float CARD_H = 30f;        // 组件卡高
-    private static final float STACK_STEP = 36f;    // 多目标堆叠间距
-    private static final float EXIT_Y = -50f;       // 滑出目标 y（相对框顶）
-    private static final long SLIDE_OUT_MS = 1000L; // 失联滑出延迟
-    private static final long REMOVE_MS = 10000L;   // 停止绘制延迟
+    public final BoolValue nitroBlurValue = new BoolValue("Blur", true,
+            () -> style.is("Nitro") && nitroStyle.is("Modern"));
+    public final NumberValue nitroBlurRadiusValue = new NumberValue("Blur Radius", 14F, 0F, 40F, 1F,
+            () -> style.is("Nitro") && nitroStyle.is("Modern"));
 
-    // 文本布局（原版 NanoVG baseline 值；extra 4px→8px 提升可读性）
+
+    private static final float HUD_W = 110f;
+    private static final float HUD_H = 35f;
+    private static final float CARD_H = 30f;
+    private static final float STACK_STEP = 36f;
+    private static final float EXIT_Y = -50f;
+    private static final long SLIDE_OUT_MS = 1000L;
+    private static final long REMOVE_MS = 10000L;
+
+
     private static final float NAME_X = 30f;
     private static final float NAME_BASELINE = 11f;
     private static final float NAME_SIZE = 10f;
@@ -113,16 +111,16 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
     private static final float TEXT_RIGHT_PAD = 8f;
 
     private static final int WHITE = 0xFFFFFFFF;
-    private static final int BG_COLOR = 0x78000000;        // (0,0,0,120)
-    private static final int HEALTH_FILL = 0x1EFFFFFF;     // (255,255,255,30)
-    // Southside drawDropShadow(竖条辉光): blur 8, spread 0.01 → sigma 8/2
+    private static final int BG_COLOR = 0x78000000;
+    private static final int HEALTH_FILL = 0x1EFFFFFF;
+
     private static final float BAR_GLOW_SIGMA = 4f;
     private static final float BAR_GLOW_SPREAD = 0.01f;
 
-    // ===== Southside TargetHUD module 状态 =====
+
     private final Map<UUID, TargetHUDComponent> targets = new LinkedHashMap<>();
 
-    // 皮肤贴图缓存（Identifier → readback 出的 Skia Image；WorldEvent 时统一释放）
+
     private final Map<Identifier, Image> skinCache = new HashMap<>();
 
     private final Consumer<RenderSkiaEvent> renderListener = this::onRender;
@@ -130,9 +128,8 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
 
     public TargetHudModule() {
         super("TargetHUD", "Southside Target HUD with health, block rate and skin head.", 0.72f, 0.45f);
-        // Nitro 样式：设置项完全用 Nitro 的（Follow Target / Shadow / Nitro Style），隐藏基类通用设置；
-        // 例外：Nitro Modern 样式开放基类 Blur/Blur Radius（用户要求的 backdrop blur 开关与调节）
-        baseSettingsVisible = () -> !style.is("Nitro") || nitroStyle.is("Modern");
+
+        baseSettingsVisible = () -> !style.is("Nitro");
     }
 
     @Override
@@ -145,7 +142,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         EventBus.INSTANCE.unsubscribe(RenderSkiaEvent.class, renderListener);
     }
 
-    // ========== Southside TargetHUD：目标追踪（照抄） ==========
+
 
     private void updateTarget(AbstractClientPlayerEntity player) {
         if (player == null) return;
@@ -191,9 +188,9 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         skinCache.clear();
     }
 
-    // ========== 尺寸（动态宽度：长名字不溢出） ==========
 
-    /** 卡宽 = max(110, 30 + max(名字宽, extra宽) + 8) */
+
+
     private float computeCardWidth(String name, String extra) {
         float nameW = mixedWidth(name, NAME_SIZE);
         Font extraFont = SkiaFontManager.getInterRegular(EXTRA_SIZE);
@@ -206,7 +203,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         if (style.is("Nitro")) {
             return Math.max(60f, nitroWidth() * getScale());
         }
-        // EditHUD 框：用自己名字（demo）估宽；无 player 时用基准宽
+
         String name = mc.player != null ? mc.player.getDisplayName().getString() : "Player";
         return computeCardWidth(name, "Health: 20.0") * getScale();
     }
@@ -219,31 +216,27 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         return HUD_H * getScale();
     }
 
-    // ========== 渲染 ==========
+
 
     private void onRender(RenderSkiaEvent event) {
         MinecraftClient client = event.client();
         if (client == null || client.getWindow() == null || client.player == null || client.world == null) return;
 
-        // EditHUD：只预热 demo 皮肤缓存（RenderSkiaEvent 先于 HUDDesignerScreen 渲染，
-        // GL readback 必须在 Skia render 回调之外），卡片由 renderDesignerPreview 绘制
+
+
         if (client.currentScreen instanceof com.eastern.ui.hud.HUDDesignerScreen) {
             getSkinImage(client.player);
             return;
         }
 
-        // Nitro 样式：独立渲染管线（Nitro TargetHUD widget 1:1）
+
         if (style.is("Nitro")) {
             renderNitro(client);
             return;
         }
 
         if (targets.isEmpty()) return;
-        if (client.currentScreen != null) {
-            if (!(client.currentScreen instanceof net.minecraft.client.gui.screen.ChatScreen)
-                    && !(client.currentScreen instanceof com.eastern.ui.clickgui.ClickGuiScreen)
-                    && !(client.currentScreen instanceof com.eastern.ui.oneconfig.OneConfigStyleGuiScreen)) return;
-        }
+        if (!isHudVisible(client)) return;
 
         float windowScale = (float) client.getWindow().getScaleFactor();
         float hudScale = getScale();
@@ -253,8 +246,8 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         Aura aura = instance.getModuleManager().getModule(Aura.class);
         LivingEntity auraTarget = aura != null ? aura.getTarget() : null;
 
-        // Follow Target（与 Nitro 同语义：Aura 当前目标 W2S 投影跟随，卡片右缘贴框右+5、垂直居中；失败回锚点）
-        // Southside 的 getY = 卡片底部 y → 底 = 投影中心 + HUD_H/2
+
+
         if (followTarget.getValue() && auraTarget != null && auraTarget != client.player) {
             Vector4d pos = nitroW2S(auraTarget);
             if (pos != null) {
@@ -263,14 +256,14 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
             }
         }
 
-        // 布局 + 皮肤 readback（GL 操作必须在 Skia render 回调之外）。
-        // yAnim 统一在设计空间（canvas.scale(hudScale) 之后画，数值不乘 hudScale）
+
+
         float targetY = 0;
         List<TargetHUDComponent> visible = new ArrayList<>();
         Map<TargetHUDComponent, Image> skins = new HashMap<>();
         for (TargetHUDComponent component : new ArrayList<>(targets.values())) {
             if (component.updateTimer.hasTimeElapsed(REMOVE_MS)) {
-                continue; // Southside：超 10s 从显示列表移除（map 保留，照抄）
+                continue;
             }
             if (component.updateTimer.hasTimeElapsed(SLIDE_OUT_MS)) {
                 component.y.update(EXIT_Y);
@@ -283,7 +276,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
             skins.put(component, getSkinImage(component.entity));
         }
 
-        // 背景 backdrop blur 快照（一次捕获，多卡共享；Skia 回调外做 GL）
+
         Surface surface = SkiaRenderer.getSurface();
         boolean wantBlur = isBlurEnabled() && surface != null && !visible.isEmpty();
         Image backdrop = wantBlur
@@ -295,7 +288,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
             canvas.scale(windowScale, windowScale);
             canvas.translate(fOriginX, fOriginY);
             canvas.scale(hudScale, hudScale);
-            // Southside scissor(x - 5, y, 屏宽, 屏高)：从框顶向下裁剪（向上滑出即被裁）
+
             canvas.clipRect(Rect.makeXYWH(-5f, -HUD_H, 4096f, 4096f), ClipMode.INTERSECT);
             for (TargetHUDComponent component : visible) {
                 component.draw(canvas, -HUD_H + component.y.get(),
@@ -310,9 +303,9 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         if (backdrop != null) backdrop.close();
     }
 
-    // ========== Nitro TargetHUD（ui/widget/impl/TargetHUD.java 1:1）==========
 
-    /** Nitro AbstractTargetHUD 三动画（openAnim/healthAnim/healthAnim2）按样式实例化 */
+
+
     private static final class NitroStyleAnims {
         final Animation open = new Animation(Easings.BACK_OUT, 300);
         final Animation health = new Animation(Easings.CUBIC_BOTH, 160);
@@ -324,18 +317,18 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         }
     }
 
-    /** hogoshi animate(v, 秒, easing) → Eastern Animation（setDuration/setEasing 后 animate） */
+
     private static void nitroAnimate(Animation a, float target, float seconds, Easing easing) {
         a.setDuration((long) (seconds * 1000f));
         a.setEasing(easing);
         a.animate(target);
     }
 
-    /** Modern 涟漪（RippleOverlay.Ripple 1:1：opacity 0.22/speed CUBIC_OUT、expand 1.26/speed QUART_OUT，speed=0.62） */
+
     private static final class NitroRipple {
         final float x, y;
-        final Animation opacity = new Animation(Easings.CUBIC_OUT, 355);   // 0.22/0.62 s
-        final Animation expand = new Animation(Easings.QUART_OUT, 2032);   // 1.26/0.62 s
+        final Animation opacity = new Animation(Easings.CUBIC_OUT, 355);
+        final Animation expand = new Animation(Easings.QUART_OUT, 2032);
         boolean fading;
         NitroRipple(float x, float y) {
             this.x = x;
@@ -347,10 +340,10 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
     private final java.util.List<NitroRipple> nitroRipples = new ArrayList<>();
     private LivingEntity nitroTarget;
     private boolean nitroShowing;
-    /** Rect 状态（prevTarget/prevHealth/deltaHealth） */
+
     private LivingEntity nitroPrevTarget;
     private float nitroPrevHealth, nitroDeltaHealth;
-    /** 物品贴图 atlas readback 缓存（ScaffoldCounterModule 同模式） */
+
     private static Image itemAtlasCache;
     private static int itemAtlasGlIdCache;
 
@@ -358,7 +351,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         return nitroAnimsMap.computeIfAbsent(nitroStyle.getValue(), k -> new NitroStyleAnims());
     }
 
-    /** Nitro 主题色 A/B（HUD.BEGIN/END_COLOR 语义 = Eastern HUD mainColor/secondColor） */
+
     private static int nitroBegin() {
         HUD hud = instance.getModuleManager().getModule(HUD.class);
         return hud != null ? hud.getMainColor().getValue().getRGB() : 0xFF1FA2FF;
@@ -369,7 +362,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         return hud != null ? hud.getSecondColor().getValue().getRGB() : 0xFFA6FFCB;
     }
 
-    /** Nitro ColorUtil.fadeBetween(BEGIN, END, offset)：((now+offset)%4000)/2000 折返渐变进度 */
+
     private static float nitroFadeProgress(long offset) {
         double p = ((System.currentTimeMillis() + offset) % 4000L) / 2000.0;
         if (p > 1) p = 1 - p % 1;
@@ -385,7 +378,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         return (a << 24) | (r << 16) | (g << 8) | b;
     }
 
-    /** Nitro ColorUtil.getHealthColor：三段色 (108,0,0)/(255,51,0)/GREEN.brighter() 混合 */
+
     private static java.awt.Color nitroHealthColor(float health, float maxHealth) {
         float progress = maxHealth > 0 ? Math.max(0f, Math.min(1f, health / maxHealth)) : 0f;
         java.awt.Color c;
@@ -399,7 +392,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         return c.brighter();
     }
 
-    /** Nitro InventoryUtil：目标护甲分 < 我的护甲分 → 我的更好（分 = 护甲值 + 保护EPF×4%） */
+
     private static float nitroArmorScore(LivingEntity player) {
         float score = 0f;
         try {
@@ -416,12 +409,12 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
                 net.minecraft.enchantment.EnchantmentHelper.getEnchantments(stack).getEnchantmentEntries()
                         .forEach(e -> e.getKey().getKey().ifPresent(k -> {
                             if (k.equals(net.minecraft.enchantment.Enchantments.PROTECTION)) {
-                                // prot 累加通过数组绕过 lambda effectively-final
+
                             }
                         }));
             } catch (Throwable ignored) {
             }
-            // 单独统计保护等级（lambda 无法累加，改为显式遍历）
+
             try {
                 final int[] p = {0};
                 net.minecraft.enchantment.EnchantmentHelper.getEnchantments(stack).getEnchantmentEntries()
@@ -432,7 +425,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
             } catch (Throwable ignored) {
             }
         }
-        score += Math.min(20, prot) * 0.04f * 20f;   // EPF cap 20 → 80% 减免量级（近似 getDamageReduction）
+        score += Math.min(20, prot) * 0.04f * 20f;
         return score;
     }
 
@@ -440,7 +433,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         return nitroArmorScore(target) < nitroArmorScore(mc.player);
     }
 
-    // ========== Nitro 目标追踪（widget.render 状态机 1:1）==========
+
 
     private void nitroTrack(MinecraftClient client) {
         Animation open = nitroAnims().open;
@@ -448,7 +441,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         LivingEntity auraTarget = aura != null ? aura.getTarget() : null;
 
         if (client.currentScreen instanceof net.minecraft.client.gui.screen.ChatScreen) {
-            // Nitro：聊天界面 = 自我预览
+
             this.nitroTarget = client.player;
             this.nitroShowing = true;
             nitroAnimate(open, 1f, 0.3f, Easings.BACK_OUT);
@@ -475,15 +468,11 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         }
     }
 
-    // ========== Nitro 渲染入口 ==========
+
 
     private void renderNitro(MinecraftClient client) {
-        if (client.currentScreen != null) {
-            // 与 Southside 同款界面限制（ChatScreen 放行 = Nitro 自预览分支）
-            if (!(client.currentScreen instanceof net.minecraft.client.gui.screen.ChatScreen)
-                    && !(client.currentScreen instanceof com.eastern.ui.clickgui.ClickGuiScreen)
-                    && !(client.currentScreen instanceof com.eastern.ui.oneconfig.OneConfigStyleGuiScreen)) return;
-        }
+
+        if (!isHudVisible(client)) return;
 
         nitroTrack(client);
 
@@ -497,7 +486,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         float hudScale = getScale();
         float cardH = nitroHeight();
 
-        // Follow Target（Nitro: W2S 投影跟随，pos.z+5 / 垂直居中；失败回锚点）
+
         float posX = getX(client.getWindow().getScaledWidth());
         float posYTop = getY(client.getWindow().getScaledHeight()) - cardH;
         if (followTarget.getValue() && nitroTarget != mc.player) {
@@ -508,7 +497,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
             }
         }
 
-        // GL readback 必须在 Skia 回调之外：皮肤 + Rect 物品 atlas
+
         Image skin = getSkinImage(player);
         Image itemAtlas = null;
         int atlasW = 0, atlasH = 0;
@@ -529,10 +518,12 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         final float fOutput = output;
         final float fPosX = posX, fPosYTop = posYTop;
 
-        // Nitro Modern backdrop blur（用户扩展：基类 Blur 开关 + Blur Radius 调节；
-        // capture 必须在 Skia 回调之外）
+
+
+        boolean modernBlur = nitroStyle.is("Modern")
+                && nitroBlurValue.getValue() && nitroBlurRadiusValue.getValue() > 0.05f;
         Surface nitroSurface = SkiaRenderer.getSurface();
-        Image backdrop = (nitroStyle.is("Modern") && isBlurEnabled() && nitroSurface != null)
+        Image backdrop = (modernBlur && nitroSurface != null)
                 ? BlurUtil.captureBackbuffer(nitroSurface.getWidth(), nitroSurface.getHeight()) : null;
         final int fbW = nitroSurface != null ? nitroSurface.getWidth() : 0;
         final int fbH = nitroSurface != null ? nitroSurface.getHeight() : 0;
@@ -543,7 +534,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
             canvas.scale(windowScale, windowScale);
             canvas.translate(fPosX, fPosYTop);
             canvas.scale(hudScale, hudScale);
-            // Nitro (x, y) = 卡片左上角 → 局部 (0, 0)
+
             switch (nitroStyle.getValue()) {
                 case "Basic" -> drawNitroBasic(canvas, player, fOutput, anims);
                 case "Rounded" -> drawNitroRounded(canvas, player, skin, fOutput, anims);
@@ -556,11 +547,11 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         if (backdrop != null) backdrop.close();
     }
 
-    // ========== Nitro Modern（ModernTargetHUD 1:1）==========
+
 
     private void drawNitroModern(Canvas canvas, AbstractClientPlayerEntity player, Image skin,
                                  float output, NitroStyleAnims anims, Image backdrop, int fbW, int fbH) {
-        Font font = SkiaFontManager.getFont("nitro-misans", 16f * 0.5f);   // FontSet.MISANS 16
+        Font font = SkiaFontManager.getFont("nitro-misans", 16f * 0.5f);
         if (font == null) return;
 
         String name = player.getName().getString();
@@ -570,11 +561,11 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         float height = 40f;
 
         canvas.save();
-        // Nitro startScale(x + w/2, y + h/2, output)
+
         canvas.translate(width / 2f * (1f - output), height / 2f * (1f - output));
         canvas.scale(output, output);
 
-        // 涟漪（hurtTime==4 生成 ≤3 个；非受击时 opacity≈1 标记 fading）
+
         if (player.hurtTime == 4) {
             if (nitroRipples.size() < 3) nitroRipples.add(new NitroRipple(6f, 20f));
         } else {
@@ -588,7 +579,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
             nitroRipples.removeIf(r -> r.fading && r.opacity.getValue() <= 0.001f);
             try (Paint paint = new Paint()) {
                 paint.setAntiAlias(true);
-                paint.setColor(new java.awt.Color(253, 81, 81).getRGB());   // Nitro 红色涟漪
+                paint.setColor(new java.awt.Color(253, 81, 81).getRGB());
                 for (NitroRipple r : nitroRipples) {
                     r.opacity.animate(r.fading ? 0f : 1f);
                     r.expand.animate(1f);
@@ -601,28 +592,28 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
             canvas.restore();
         }
 
-        // backdrop blur（用户扩展：基类 Blur 开关 + Blur Radius；画在 squircle 背景之下，clip 同款圆角）
+
         if (backdrop != null && fbW > 0 && fbH > 0 && output > 0.06f) {
             canvas.save();
             SkiaRenderer.clipSquircle(canvas, 0f, 0f, width, height, 8f, ClipMode.INTERSECT);
-            BlurUtil.drawCapturedBackbuffer(canvas, backdrop, fbW, fbH, getBlurRadius(), output);
+            BlurUtil.drawCapturedBackbuffer(canvas, backdrop, fbW, fbH, nitroBlurRadiusValue.getValue(), output);
             canvas.restore();
         }
 
-        // squircle 背景 r8 BG_COLOR ×output
+
         SkiaRenderer.drawSquircle(canvas, 0f, 0f, width, height, 8f,
                 SkiaRenderer.multiplyAlpha(0x78000000, output));
 
-        // 头 28×28 r7 at (6, h/2-14) ×output
+
         drawNitroRoundedHead(canvas, skin, 6f, height / 2f - 14f, 28f, 7f, output);
 
-        // 文字：name + " X HP" at (5+28+6, headY+2) 白（cap-top → baseline）
+
         float capH = font.getMetrics().getCapHeight();
         float textCapTop = height / 2f - 14f + 2f;
         SkiaRenderer.drawString(canvas, name + " " + round(hp, 0) + "HP", 39f,
                 textCapTop + capH, font, SkiaRenderer.multiplyAlpha(0xFFFFFFFF, output));
 
-        // 血条（CUBIC_BOTH 0.16）
+
         nitroAnimate(anims.health, hp / Math.max(1f, player.getMaxHealth()), 0.16f, Easings.CUBIC_BOTH);
         float hpPct = anims.health.getValue();
         float barX = 6f + 28f + 6f;
@@ -636,14 +627,14 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         canvas.restore();
     }
 
-    // ========== Nitro Basic（MinecraftTargetHUD 1:1）==========
+
 
     private void drawNitroBasic(Canvas canvas, AbstractClientPlayerEntity player,
                                 float output, NitroStyleAnims anims) {
-        Font font = SkiaFontManager.getFont("nitro-minecraft", 9f);   // MC 字体 ≈9px
+        Font font = SkiaFontManager.getFont("nitro-minecraft", 9f);
         if (font == null) return;
 
-        // Nitro gating：target != mc.player && KillAura targets 空 → 不画
+
         if (player != mc.player) {
             Aura aura = instance.getModuleManager().getModule(Aura.class);
             if (aura == null || aura.getTargets() == null || aura.getTargets().isEmpty()) return;
@@ -655,10 +646,10 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         float width = Math.max(130f, SkiaRenderer.getStringWidth(name, font) + 100f);
         float height = 44f;
 
-        // 背景 (32,32,32,200)
+
         SkiaRenderer.drawRect(canvas, 0f, 0f, width, height, 0xC8202020);
 
-        // 三行文字（drawTextWithShadow：MC 1px 阴影 1/4 亮度）
+
         float capH = font.getMetrics().getCapHeight();
         String hpLine = "HP: " + round(hp, 0) + ", Hurt: " + player.hurtTime;
         String armorText = nitroIsArmorBetter(player) ? "Your armor is better." : "Your armor is worse.";
@@ -666,11 +657,11 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         drawNitroMcText(canvas, hpLine, 4f, 14f, font, capH, output);
         drawNitroMcText(canvas, armorText, 4f, 24f, font, capH, output);
 
-        // 双血条（px 目标，LINEAR 0.3 慢拖尾 / 0.05 快）
+
         float widthHealth = hp / maxHp * (width - 4f);
         nitroAnimate(anims.health, widthHealth, 0.3f, Easings.LINEAR);
         nitroAnimate(anims.health2, widthHealth, 0.05f, Easings.LINEAR);
-        float barY = 18f + 9f + 9f;   // Nitro: y + 18 + mcTextHeight + 9
+        float barY = 18f + 9f + 9f;
         java.awt.Color hc = nitroHealthColor(hp, maxHp);
         SkiaRenderer.drawRect(canvas, 4f, barY, anims.health.getValue(), 3f,
                 SkiaRenderer.multiplyAlpha(hc.darker().darker().getRGB(), output));
@@ -678,7 +669,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
                 SkiaRenderer.multiplyAlpha(hc.getRGB(), output));
     }
 
-    /** MC 风格文字：1px 偏移 1/4 亮度阴影 + 白本体 */
+
     private static void drawNitroMcText(Canvas canvas, String text, float x, float capTop,
                                         Font font, float capH, float alpha) {
         int main = SkiaRenderer.multiplyAlpha(0xFFFFFFFF, alpha);
@@ -687,11 +678,11 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         SkiaRenderer.drawString(canvas, text, x, capTop + capH, font, main);
     }
 
-    // ========== Nitro Rounded（RoundedTargetHUD 1:1）==========
+
 
     private void drawNitroRounded(Canvas canvas, AbstractClientPlayerEntity player, Image skin,
                                   float percent, NitroStyleAnims anims) {
-        Font font = SkiaFontManager.getFont("nitro-misans", 20f * 0.5f);   // FontSet.MISANS 20
+        Font font = SkiaFontManager.getFont("nitro-misans", 20f * 0.5f);
         if (font == null) return;
 
         String name = player.getName().getString();
@@ -700,11 +691,11 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         float height = 42f;
 
         canvas.save();
-        // Nitro startScale(x + w/2, y + 40/2 = y+20, percent)
+
         canvas.translate(width / 2f * (1f - percent), 20f * (1f - percent));
         canvas.scale(percent, percent);
 
-        // 1. 描边：rrect r8 stroke 1.5 垂直渐变 BEGIN→END
+
         try (Paint op = new Paint()) {
             op.setAntiAlias(true);
             op.setMode(PaintMode.STROKE);
@@ -716,7 +707,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
             }
         }
 
-        // 2. 渐变底 + OUTER blur 7 辉光（一次绘制，Nitro 原色不乘 percent）
+
         try (Paint paint = new Paint()) {
             paint.setAntiAlias(true);
             try (Shader sh = Shader.makeLinearGradient(new Point(0f, 0f), new Point(0f, height),
@@ -727,12 +718,12 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
             }
         }
 
-        // 3. 名字 drawStringWithFade（逐字符主题流动色）at (40+6, h/2 - capH - 1)
+
         float capH = font.getMetrics().getCapHeight();
         float nameCapTop = height / 2f - capH - 1f;
         drawNitroFadeText(canvas, name, 46f, nameCapTop + capH, font);
 
-        // 4. HP 数字右对齐 (w-10)，色 = fadeBetween(BEGIN,END,400).brighter ×percent
+
         String hpStr = String.valueOf(Math.round(hp));
         float hpW = SkiaRenderer.getStringWidth(hpStr, font);
         int fadeC = nitroLerpColor(nitroBegin(), nitroEnd(), nitroFadeProgress(400L));
@@ -740,7 +731,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         SkiaRenderer.drawString(canvas, hpStr, width - 10f - hpW, nameCapTop + capH, font,
                 SkiaRenderer.multiplyAlpha(brighter.getRGB(), percent));
 
-        // 5. 血条（QUAD_OUT 0.1）：槽 r2 黑40×percent / 渐变填充 r3
+
         nitroAnimate(anims.health, hp / Math.max(1f, player.getMaxHealth()), 0.1f, Easings.QUAD_OUT);
         float hpPct = anims.health.getValue();
         float barW = width - 40f - 16f;
@@ -751,24 +742,24 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
                     nitroBegin(), nitroEnd(), percent);
         }
 
-        // 6. 头 32×32 r6 at (5, 5.5) ×percent
+
         drawNitroRoundedHead(canvas, skin, 5f, 5.5f, 32f, 6f, percent);
 
         canvas.restore();
     }
 
-    // ========== Nitro Rect（RectTargetHUD 1:1）==========
 
-    /** Rect 布局（总宽/高/血条宽/Δ血量文本/物品列表） */
+
+
     private record NitroRectLayout(float width, float height, float hpBarWidth,
                                    String deltaStr, float deltaW, java.util.List<ItemStack> items) {}
 
     private NitroRectLayout nitroRectLayout(AbstractClientPlayerEntity player) {
-        Font nameFont = SkiaFontManager.getFont("nitro-misans", 18f * 0.5f);      // MISANS 18
-        Font deltaFont = SkiaFontManager.getFont("nitro-nunito", 18f * 0.5f);    // NUNITO_SANS 18
+        Font nameFont = SkiaFontManager.getFont("nitro-misans", 18f * 0.5f);
+        Font deltaFont = SkiaFontManager.getFont("nitro-nunito", 18f * 0.5f);
         if (nameFont == null || deltaFont == null) return null;
 
-        // Δ血量追踪（Nitro prevTarget/prevHealth/deltaHealth）
+
         if (nitroPrevTarget != player) {
             nitroDeltaHealth = 0f;
             nitroPrevHealth = player.getHealth();
@@ -791,7 +782,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         float nameWidth = SkiaRenderer.getStringWidth(targetName, nameFont);
         float deltaW = deltaFont != null ? SkiaRenderer.getStringWidth(deltaStr, deltaFont) : 0f;
 
-        // 物品（Nitro 顺序：副手 → 护甲倒序（头→脚）→ 主手；1.21.11 armor 字段已移除 → getEquippedStack）
+
         java.util.List<ItemStack> items = new ArrayList<>();
         ItemStack off = player.getOffHandStack();
         if (off != null && !off.isEmpty()) items.add(off);
@@ -821,7 +812,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         NitroRectLayout l = nitroRectLayout(player);
         if (l == null) return;
 
-        // 双血条动画（QUART_OUT 0.16 快 / QUINT_OUT 1.2 慢缓冲）
+
         float hpPercent = Math.max(0f, Math.min(1f, player.getHealth() / Math.max(1f, player.getMaxHealth())));
         nitroAnimate(anims.health, hpPercent, 0.16f, Easings.QUART_OUT);
         nitroAnimate(anims.health2, hpPercent, 1.2f, Easings.QUINT_OUT);
@@ -829,10 +820,10 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         float width = l.width();
         float height = l.height();
 
-        // 背景 黑130×output（Nitro 原版未启用 scale，无缩放）
+
         SkiaRenderer.drawRect(canvas, 0f, 0f, width, height, ((int) (130f * output)) << 24);
 
-        // 头 方形 28 at (4,4)（drawImage UV 8,8 ×output，无圆角）
+
         if (skin != null && !skin.isClosed()) {
             float uw = 8f * skin.getWidth() / 64f;
             Rect src = Rect.makeXYWH(uw, uw, uw, uw);
@@ -843,7 +834,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
             }
         }
 
-        // 名字 at (4+28+4, y+5) 白×output（cap-top：y+gap+head/2 - capH - 4）
+
         Font nameFont = SkiaFontManager.getFont("nitro-misans", 18f * 0.5f);
         if (nameFont != null) {
             float capH = nameFont.getMetrics().getCapHeight();
@@ -852,7 +843,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
                     SkiaRenderer.multiplyAlpha(0xFFFFFFFF, output));
         }
 
-        // 物品（output>=0.2；16×16，步进 10+8；附耐久条替代 drawItemInSlot）
+
         if (output >= 0.2f) {
             float itemX = 36f;
             for (ItemStack stack : l.items()) {
@@ -860,7 +851,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
                 itemX += 10f + 8f;
             }
 
-            // Δ血量 右下白×output
+
             Font deltaFont = SkiaFontManager.getFont("nitro-nunito", 18f * 0.5f);
             if (deltaFont != null && !l.deltaStr().isEmpty()) {
                 float dCapH = deltaFont.getMetrics().getCapHeight();
@@ -869,10 +860,10 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
                         SkiaRenderer.multiplyAlpha(0xFFFFFFFF, output));
             }
 
-            // 双血条（时间流动渐变 fadeBetween(0L)→fadeBetween(2000L)，横向）
+
             float barY = height - 4f - 4f;
             float barCenterY = barY + 2f;
-            SkiaRenderer.drawRect(canvas, 4f, barY, l.hpBarWidth(), 4f, 0x78000000);   // BG_COLOR
+            SkiaRenderer.drawRect(canvas, 4f, barY, l.hpBarWidth(), 4f, 0x78000000);
 
             int darkA = nitroLerpColor(darkerColor(nitroBegin(), 0.25f), darkerColor(nitroEnd(), 0.5f), nitroFadeProgress(0L));
             int darkB = nitroLerpColor(darkerColor(nitroBegin(), 0.25f), darkerColor(nitroEnd(), 0.5f), nitroFadeProgress(2000L));
@@ -886,7 +877,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         }
     }
 
-    /** Rect 物品：atlas sprite → 16×16（×output；耐久条替代 drawItemInSlot） */
+
     private void drawNitroItem(Canvas canvas, ItemStack stack, Image atlas, int atlasW, int atlasH,
                                float x, float y, float alpha) {
         if (atlas == null || atlas.isClosed() || stack == null || stack.isEmpty()) return;
@@ -902,7 +893,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
                 p.setAlphaf(alpha);
                 canvas.drawImageRect(atlas, src, Rect.makeXYWH(x, y, 16f, 16f), SamplingMode.LINEAR, p, true);
             }
-            // 耐久条（MC drawItemInSlot 语义：底部 2px，色相随损耗红→绿）
+
             if (stack.isDamageable()) {
                 float dur = 1f - (float) stack.getDamage() / stack.getMaxDamage();
                 java.awt.Color c = java.awt.Color.getHSBColor(dur / 3f, 1f, 1f);
@@ -914,10 +905,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         }
     }
 
-    /**
-     * 1.21.11 物品 sprite（BakedModel 已移除，新架构）：
-     * ItemModelManager.updateForNonLivingEntity(GUI) → ItemRenderState.getParticleSprite
-     */
+
     private Sprite nitroItemSprite(ItemStack stack) {
         try {
             ItemRenderState state = new ItemRenderState();
@@ -929,14 +917,14 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         }
     }
 
-    /** Rect 物品 atlas 探针（首个物品的 sprite，用于 atlas readback 预热） */
+
     private Sprite nitroFirstItemSprite(AbstractClientPlayerEntity player) {
         NitroRectLayout l = nitroRectLayout(player);
         if (l == null || l.items().isEmpty()) return null;
         return nitroItemSprite(l.items().get(0));
     }
 
-    /** 物品 atlas GL 贴图 → Skia Image（ScaffoldCounterModule getBlockAtlasImage 同模式） */
+
     private static Image getItemAtlasImage(Sprite sprite) {
         try {
             AbstractTexture texture = mc.getTextureManager().getTexture(sprite.getAtlasId());
@@ -978,7 +966,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         }
     }
 
-    // ========== Nitro W2S（W2SUtil 1:1，Follow Target 用）==========
+
 
     private Vector4d nitroW2S(LivingEntity entity) {
         try {
@@ -989,7 +977,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
             }
             Camera camera = mc.gameRenderer.getCamera();
             MatrixStack matrices = new MatrixStack();
-            // 1.21.11：getFov/tiltViewWhenHurt 已 private → options FOV 静态值近似（动态 FOV 偏差可忽略）
+
             float fov = mc.options.getFov().getValue().floatValue();
             matrices.multiplyPositionMatrix(mc.gameRenderer.getBasicProjectionMatrix(fov));
             matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(camera.getPitch()));
@@ -1013,7 +1001,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         }
     }
 
-    /** W2SUtil.getEntityPositionsOn2D(int[], Box, Matrix4f) 1:1：8 角投影 → min/max 框 */
+
     private static Vector4d nitroBoxOn2D(int[] var, Box bb, Matrix4f matrix4f) {
         Vec3d[] vectors = {
                 new Vec3d(bb.minX, bb.minY, bb.minZ), new Vec3d(bb.minX, bb.maxY, bb.minZ),
@@ -1026,7 +1014,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         for (Vec3d vec : vectors) {
             matrix4f.project(vec.toVector3f(), var, v);
             v.y = var[3] - v.y;
-            if (v.w != 1.0F) break;   // Nitro：w≠1（相机后方）终止
+            if (v.w != 1.0F) break;
             if (acc == null) {
                 acc = new Vector4d(v.x, v.y, 0.0, 0.0);
             } else {
@@ -1039,9 +1027,9 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         return acc;
     }
 
-    // ========== Nitro 尺寸 / 预览 ==========
 
-    /** Nitro 各样式卡高（Modern 40 / Basic 44 / Rounded 42 / Rect 44） */
+
+
     private float nitroHeight() {
         return switch (nitroStyle.getValue()) {
             case "Basic" -> 44f;
@@ -1051,7 +1039,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         };
     }
 
-    /** Nitro 各样式卡宽（demo = 自己） */
+
     private float nitroWidth() {
         AbstractClientPlayerEntity demo = mc.player;
         if (demo == null) return 140f;
@@ -1078,9 +1066,9 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         }
     }
 
-    // ========== Nitro 通用绘制 helper ==========
 
-    /** 圆角皮肤头（Nitro drawRoundedHead：UV(8,8) 8×8/64 ×alpha） */
+
+
     private static void drawNitroRoundedHead(Canvas canvas, Image skin, float x, float y,
                                              float size, float radius, float alpha) {
         if (skin != null && !skin.isClosed()) {
@@ -1099,7 +1087,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         }
     }
 
-    /** 垂直渐变圆角矩形（Nitro drawRoundRectWithGradient 同款） */
+
     private static void drawNitroVGradientRRect(Canvas canvas, float x, float y, float w, float h,
                                                 float r, int color1, int color2, float alpha) {
         if (w <= 0.01f) return;
@@ -1114,7 +1102,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         }
     }
 
-    /** 横向（左右）渐变圆角矩形——血条用（主人要求：上下渐变改左右渐变） */
+
     private static void drawNitroHGradientRRect(Canvas canvas, float x, float y, float w, float h,
                                                 float r, int color1, int color2, float alpha) {
         if (w <= 0.01f) return;
@@ -1129,7 +1117,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         }
     }
 
-    /** 横向渐变矩形（Rect 血条：时间流动渐变） */
+
     private static void drawNitroHGradientRect(Canvas canvas, float x, float y, float w, float h,
                                                int color1, int color2, float alpha) {
         if (w <= 0.01f) return;
@@ -1144,7 +1132,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         }
     }
 
-    /** drawStringWithFade：逐字符主题流动色（getClientColor(字符索引)） */
+
     private static void drawNitroFadeText(Canvas canvas, String text, float x, float baseline, Font font) {
         for (int i = 0; i < text.length(); i++) {
             String ch = String.valueOf(text.charAt(i));
@@ -1165,13 +1153,9 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         return (a << 24) | (r << 16) | (g << 8) | b;
     }
 
-    // ========== 皮肤 readback 桥接（GL 贴图 → Skia Image） ==========
 
-    /**
-     * 把玩家皮肤 GL 贴图 readback 成 Skia Image（缓存）。
-     * glGetTexImage 行序：第一行 = v0 = PNG 顶行（MC 上传约定），与 Skia 顶行天然一致；
-     * GL_RGBA 内存序 → N32(BGRA) 需交换 R/B（同 BlurUtil.captureBackbuffer）。
-     */
+
+
     private Image getSkinImage(AbstractClientPlayerEntity player) {
         if (player == null) return null;
         try {
@@ -1215,7 +1199,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         }
     }
 
-    // ========== Southside TargetHUDComponent（内部类：访问 radius/blur 设置） ==========
+
 
     public class TargetHUDComponent {
         public final TimerUtil updateTimer = new TimerUtil();
@@ -1237,15 +1221,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
             return "Health: " + round(entity.getHealth(), 1);
         }
 
-        /**
-         * 绘制卡片（Southside draw + drawBigHead 合并）。
-         *
-         * @param yTop          卡顶 local y（= -HUD_H + yAnim）
-         * @param currentTarget 是否 Aura 当前目标
-         * @param skin          readback 皮肤（null 画占位方块）
-         * @param backdrop      背景 blur 快照（null 跳过 blur）
-         * @param totalScale    累计缩放（windowScale × hudScale），头像物理像素对齐用
-         */
+
         public void draw(Canvas canvas, float yTop, boolean currentTarget, Image skin,
                          Image backdrop, int fbW, int fbH, float totalScale) {
             if (this.y.get() < -CARD_H) return;
@@ -1255,7 +1231,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
             float r = Math.min(radius.getValue(), Math.min(w, CARD_H) / 2f);
             String extraMessage = buildExtraMessage();
 
-            // 1. 背景：backdrop blur（可选）+ (0,0,0,120) —— 圆角 clip 内一次画完
+
             canvas.save();
             if (r > 0.01f) {
                 SkiaRenderer.clipRRect(canvas, 0f, yTop, w, CARD_H, r, ClipMode.INTERSECT);
@@ -1267,19 +1243,19 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
             }
             SkiaRenderer.drawRect(canvas, 0f, yTop, w, CARD_H, BG_COLOR);
 
-            // 血量填充 (255,255,255,30)（画在文字下层，避免文字蒙雾；原版画最上层但 alpha 30 视觉等价）
+
             float rate = entity.getHealth() / entity.getMaxHealth();
             health.update(Math.max(0f, Math.min(1f, rate)));
             SkiaRenderer.drawRect(canvas, 0f, yTop, w * health.get(), CARD_H, HEALTH_FILL);
             canvas.restore();
 
-            // 2. 左竖条 (1 x 25, y+2.5) + blur8 辉光（当前目标白色高亮，否则颜色渐变过渡）
+
             float barX = 0f, barY = yTop + 2.5f, barW = 1f, barH = 25f;
             if (currentTarget) {
                 color.update(1);
                 color.set(1);
                 SkiaRenderer.drawRect(canvas, barX, barY, barW, barH, WHITE);
-                drawDropShadow(canvas, barX, barY, barW, barH, 0x96FFFFFF); // (255,255,255,150)
+                drawDropShadow(canvas, barX, barY, barW, barH, 0x96FFFFFF);
             } else {
                 color.update(0);
                 drawDropShadow(canvas, barX, barY, barW, barH,
@@ -1288,49 +1264,40 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
                         applyAlpha(0xFFFFFF, interpolateFloat(alpha, 255f, color.get())));
             }
 
-            // 3. 名字（10px, baseline = yTop+11，原版 NanoVG baseline 语义）— 中英混排
+
             drawMixedBaseline(canvas, entity.getDisplayName().getString(),
                     NAME_X, yTop + NAME_BASELINE, NAME_SIZE, WHITE);
-            // 4. Health（8px, baseline = yTop+22；BlockRate 已删——高版本无 1.8 格挡语义）
+
             Font extraFont = SkiaFontManager.getInterRegular(EXTRA_SIZE);
             if (extraFont != null) {
                 SkiaRenderer.drawString(canvas, extraMessage, EXTRA_X,
                         yTop + EXTRA_BASELINE, extraFont, WHITE);
             }
 
-            // 5. 方形头像（Southside drawBigHead 几何：21x21 at (4.9, yTop+4.2)，UV 8,8-16,16/64）
+
             drawHead(canvas, yTop, skin, totalScale);
         }
 
-        /**
-         * 方形皮肤头（Southside drawBigHead 几何照抄，去圆形 clip）。
-         * <p>
-         * 【采样模式】皮肤头是 8x8 像素艺术放大到 21x21：
-         * - NEAREST（最近邻）：每个源像素硬边放大 = MC 像素风，锐利 ✓
-         * - LINEAR（双线性）：源像素之间全部插值过渡 = 整头雾蒙蒙 ✗（之前模糊的原因）
-         * <p>
-         * 【物理像素对齐】dst 对齐到物理像素网格（累计 scale 的整数倍）：
-         * NEAREST 下若 dst 落在物理像素之间，源像素列宽会在 2/3px 间抖动产生锯齿感。
-         */
+
         private void drawHead(Canvas canvas, float yTop, Image skin, float totalScale) {
             float size = 30f * 0.7f;
             float hx = 7f * 0.7f;
             float hy = yTop + 6f * 0.7f;
-            // 物理像素网格对齐（动画中 yTop 连续变化，收敛后稳定整数格）
+
             if (totalScale > 0.01f) {
                 hx = Math.round(hx * totalScale) / totalScale;
                 hy = Math.round(hy * totalScale) / totalScale;
                 size = Math.round(size * totalScale) / totalScale;
             }
             if (skin != null && !skin.isClosed()) {
-                // UV (8,8)-(16,16) in 64-space（等比换算支持 HD 皮肤）
+
                 float uw = 8f * skin.getWidth() / 64f;
                 float vh = 8f * skin.getHeight() / 64f;
                 Rect src = Rect.makeXYWH(uw, vh, uw, vh);
                 Rect dst = Rect.makeXYWH(hx, hy, size, size);
                 try (Paint paint = new Paint()) {
                     paint.setAntiAlias(true);
-                    // skija 无 NEAREST 常量；DEFAULT = Skia 打包值 0 = kNearest + kNone（最近邻）
+
                     canvas.drawImageRect(skin, src, dst, SamplingMode.DEFAULT, paint, true);
                 }
             } else {
@@ -1338,7 +1305,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
             }
         }
 
-        /** Southside drawDropShadow(blur 8, spread 0.01, 白) → Skia 辉光（DIFFERENCE clip + blur） */
+
         private static void drawDropShadow(Canvas canvas, float x, float y, float w, float h, int color) {
             try (Paint paint = new Paint()) {
                 paint.setColor(color);
@@ -1355,7 +1322,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         }
     }
 
-    // ========== 工具 ==========
+
 
     private static float round(float value, int places) {
         float factor = (float) Math.pow(10, places);
@@ -1371,7 +1338,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         return (a << 24) | (rgb & 0x00FFFFFF);
     }
 
-    /** 中英混排测量：CJK 段 HarmonyOS Sans SC，Latin 段 Inter */
+
     private static float mixedWidth(String text, float size) {
         Font latin = SkiaFontManager.getInterMedium(size);
         Font cjk = SkiaFontManager.getMedium(size);
@@ -1391,7 +1358,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         return w;
     }
 
-    /** 中英混排绘制（baseline 语义：y 即文字基线，与原版 NanoVG drawText 一致） */
+
     private static void drawMixedBaseline(Canvas canvas, String text, float x, float baseline, float size, int color) {
         Font latin = SkiaFontManager.getInterMedium(size);
         Font cjk = SkiaFontManager.getMedium(size);
@@ -1412,20 +1379,20 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
     }
 
     private static boolean isCJK(int codePoint) {
-        return (codePoint >= 0x2E80 && codePoint <= 0x9FFF)    // CJK 部首/汉字
-                || (codePoint >= 0x3000 && codePoint <= 0x303F) // CJK 标点
-                || (codePoint >= 0xFF00 && codePoint <= 0xFFEF) // 全角
-                || (codePoint >= 0xAC00 && codePoint <= 0xD7AF); // 韩文
+        return (codePoint >= 0x2E80 && codePoint <= 0x9FFF)
+                || (codePoint >= 0x3000 && codePoint <= 0x303F)
+                || (codePoint >= 0xFF00 && codePoint <= 0xFFEF)
+                || (codePoint >= 0xAC00 && codePoint <= 0xD7AF);
     }
 
-    // ========== EditHUD 预览 ==========
+
 
     @Override
     public boolean renderDesignerPreview(Canvas canvas, float slotX, float slotY, float slotW, float slotH, float alpha) {
         AbstractClientPlayerEntity demo = mc.player;
         if (demo == null) return false;
 
-        // Nitro 预览：自己当目标（ChatScreen 自预览同语义），openAnim 满、静态展示
+
         if (style.is("Nitro")) {
             NitroStyleAnims anims = nitroAnims();
             anims.open.setValue(1f);
@@ -1465,11 +1432,11 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         if (demoComponent == null || demoComponent.entity != demo) {
             demoComponent = new TargetHUDComponent(demo);
         }
-        demoComponent.updateTimer.reset(); // 保持活跃态
-        demoComponent.y.set(0);            // 稳定在框顶
-        demoComponent.color.set(1);        // 预览展示当前目标高亮态
+        demoComponent.updateTimer.reset();
+        demoComponent.y.set(0);
+        demoComponent.color.set(1);
 
-        // 只读缓存（onRender 已在 Skia 回调外预热；miss 时占位方块，下一帧即正常）
+
         Image skin = null;
         try {
             Image cached = skinCache.get(demo.getSkin().body().texturePath());
@@ -1479,7 +1446,7 @@ public class TargetHudModule extends HUDModule implements IMinecraft {
         canvas.save();
         canvas.translate(slotX, slotY);
         canvas.scale(getScale(), getScale());
-        // 预览路径：canvas 已含 windowScale（HUDDesignerScreen 已变换），累计 = windowScale × hudScale
+
         float previewTotalScale = (float) mc.getWindow().getScaleFactor() * getScale();
         demoComponent.draw(canvas, 0f, true, skin, null, 0, 0, previewTotalScale);
         canvas.restore();

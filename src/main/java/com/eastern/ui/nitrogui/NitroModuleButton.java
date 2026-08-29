@@ -14,15 +14,7 @@ import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Nitro ui/clickgui/dropdown/component/ModuleComponent.java 1:1。
- * <p>
- * - 模块名 ROBOTO 18（白→ACCENT stateAnim 插值，hover 再 darker 0.8）
- * - 箭头 CLICKGUI_ICON 25 "f"（-90° × expandAnim 旋转）
- * - 白色 RECT 涟漪（点击反馈）
- * - expand 280ms LINEAR：设置组件展开（scissor + alpha）
- * - 左键 toggle / 右键 expand（mouseReleased 时 hover 且 clicking 才触发）
- */
+// Nitro 面板里的模块行：左键开关、右键展开设置项，带水波和展开动画
 public class NitroModuleButton {
 
     private final Module module;
@@ -82,7 +74,7 @@ public class NitroModuleButton {
                 NitroSettingComponent.darker(fontColor, 0.8f), hoverAnim.getValue());
         NitroSettingComponent.drawString(canvas, module.getName(), x + 10, y + height / 2f - halfH, font18, c);
 
-        // expand arrow
+
         if (!module.getValues().isEmpty()) {
             float iconW = SkiaRenderer.getStringWidth("f", icon);
             float iconHalfH = (float) icon.getMetrics().getHeight() / 2f;

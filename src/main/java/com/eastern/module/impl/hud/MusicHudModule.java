@@ -23,6 +23,7 @@ import net.minecraft.client.MinecraftClient;
 import java.util.function.Consumer;
 
 
+// 音乐卡片：封面/歌名/进度条，曲目来自 MusicController
 public class MusicHudModule extends HUDModule {
 
 
@@ -136,12 +137,7 @@ public class MusicHudModule extends HUDModule {
     private void onRender(RenderSkiaEvent event) {
         MinecraftClient client = event.client();
         if (client == null || client.getWindow() == null || client.player == null || client.world == null) return;
-        if (client.currentScreen != null) {
-            if (client.currentScreen instanceof com.eastern.ui.hud.HUDDesignerScreen) return;
-            if (!(client.currentScreen instanceof net.minecraft.client.gui.screen.ChatScreen)
-                    && !(client.currentScreen instanceof com.eastern.ui.clickgui.ClickGuiScreen)
-                    && !(client.currentScreen instanceof com.eastern.ui.oneconfig.OneConfigStyleGuiScreen)) return;
-        }
+        if (!isHudVisible(client)) return;
 
         if (hideWhenInactive.getValue() && !hasSong()) return;
 

@@ -1,5 +1,6 @@
 package com.eastern.util.animation;
 
+// 动画基类：定时器 + 方向 + 时长，具体缓动由子类决定
 public abstract class Animation {
     public AnimTimeUtil timerUtil;
     protected int duration;

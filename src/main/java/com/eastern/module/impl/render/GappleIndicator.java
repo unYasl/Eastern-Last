@@ -37,31 +37,13 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.function.Consumer;
 
-/**
- * GappleIndicator —— Nitro render/GappleIndicator.java 1:1 移植（作者 AquaVase）。
- * <p>
- * 准心右侧金苹果数量指示器：
- * - 目标物品 Crapple=true → GOLDEN_APPLE，否则 ENCHANTED_GOLDEN_APPLE（缓存一次，Nitro 原版行为）
- * - 吃金苹果（EatFoodEvent）→ angle=15；每 tick angle--，形成旋转摆动 + 红光淡出动画
- * - 正在吃目标苹果时主图标按 itemUseTime/40 缩小（factor2）
- * - 背景物品灰色 0.3 染色，主物品按 factor 变红 (1, 1-factor, 1-factor)
- * - 数量统计每秒刷新一次（COUNT_UPDATE_INTERVAL 缓存）
- * <p>
- * Eastern 适配：
- * - 渲染管线 GL(drawItem+shaderColor) + Skia 混合 → 统一 Skia（物品 sprite atlas readback，
- *   TargetHudModule 同款模式；RenderSystem.setShaderColor 染色 → Skia ColorFilter 矩阵）
- * - Nitro 依赖 Crosshair.getAnimatedPosX/Y（准心动态位置）；Eastern 无 Crosshair 模块，
- *   使用屏幕中心（等价 Nitro Crosshair xAnim==0 时的 fallback 语义）
- * - Nitro 红光 applyOpacity(0xFF1500, (int)(255*factor)) 存在 alpha 溢出 bug
- *   （255*factor 作为 opacity 再乘 255 → IllegalArgumentException），按作者意图修正为 alpha=255*factor
- * - 字号语义：Nitro FontSet.SF_BOLD 18 → nitro-sf-bold 9px（×0.5 惯例）
- */
+
 public class GappleIndicator extends Module implements IMinecraft {
 
     private float angle, prevAngle;
     private final BoolValue crapple = new BoolValue("Crapple", true);
 
-    // ===== Nitro 计数缓存（1:1）=====
+
     private int cachedItemCount = -1;
     private long lastCountUpdateTime = 0;
     private static final long COUNT_UPDATE_INTERVAL = 1000;
@@ -70,7 +52,7 @@ public class GappleIndicator extends Module implements IMinecraft {
     private float cachedXPos = 0;
     private float cachedYPos = 0;
 
-    // ===== 物品图标缓存（sprite + atlas readback，TargetHudModule 同款）=====
+
     private Sprite cachedSprite;
     private Item cachedSpriteItem;
     private Image cachedAtlas;
@@ -92,7 +74,7 @@ public class GappleIndicator extends Module implements IMinecraft {
         EventBus.INSTANCE.unsubscribe(RenderSkiaEvent.class, renderListener);
     }
 
-    // ========== Nitro 事件逻辑（1:1）==========
+
 
     @EventTarget
     public void onEatFood(EatFoodEvent e) {
@@ -109,7 +91,7 @@ public class GappleIndicator extends Module implements IMinecraft {
         }
     }
 
-    // ========== 渲染 ==========
+
 
     private void onRenderSkia(RenderSkiaEvent event) {
         MinecraftClient client = event.client();
@@ -126,7 +108,7 @@ public class GappleIndicator extends Module implements IMinecraft {
         float tickDelta = client.getRenderTickCounter().getTickProgress(false);
         float animatedAngle = -MathHelper.lerp(tickDelta, prevAngle, angle);
 
-        // GL readback 必须在 Skia render 回调之外（SessionInfoModule 同款约束）
+
         Sprite sprite = getItemSprite(targetItem);
         Image atlas = sprite != null ? getAtlasImage(sprite) : null;
 
@@ -147,10 +129,7 @@ public class GappleIndicator extends Module implements IMinecraft {
         return cachedTargetItem;
     }
 
-    /**
-     * Nitro: Crosshair.getAnimatedPosX() + 36 / getAnimatedPosY()。
-     * Eastern 无 Crosshair 模块 → 屏幕中心（Nitro Crosshair xAnim==0 fallback 语义）。
-     */
+
     private void updatePositions() {
         cachedXPos = mc.getWindow().getScaledWidth() / 2f + 36f;
         cachedYPos = mc.getWindow().getScaledHeight() / 2f;
@@ -164,22 +143,22 @@ public class GappleIndicator extends Module implements IMinecraft {
         return MathHelper.clamp(factor2, 0.01f, 1f);
     }
 
-    /** Nitro renderIndicator：GL 物品部分（绕准心旋转 + 染色 + factor2 缩放）+ Skia 光效/文字部分 */
+
     private void renderIndicator(Canvas canvas, Image atlas, Sprite sprite,
                                  Item targetItem, float factor, float factor2, float animatedAngle) {
-        // === GL 部分 1:1：translate(x,y) rotate(NEGATIVE_Z, animatedAngle) translate(-x,-y) ===
+
         if (atlas != null && sprite != null && !atlas.isClosed()) {
             canvas.save();
-            // skija rotate 仅绕原点 → translate/rotate/translate（与 Nitro GL 矩阵序列一致）
+
             canvas.translate(cachedXPos, cachedYPos);
             canvas.rotate(animatedAngle);
             canvas.translate(-cachedXPos, -cachedYPos);
 
-            // 背景物品：setShaderColor(0.3, 0.3, 0.3)，drawItem at (xPos+20, yPos-9)，16×16
+
             drawItemSprite(canvas, atlas, sprite, cachedXPos + 20f, cachedYPos - 9f, 16f,
                     0.3f, 0.3f, 0.3f);
 
-            // 主物品：setShaderColor(1, 1-factor, 1-factor)；中心 (xPos+28, yPos-1)，scale(factor2)
+
             canvas.save();
             canvas.translate(cachedXPos + 28f, cachedYPos - 1f);
             canvas.scale(factor2, factor2);
@@ -190,13 +169,13 @@ public class GappleIndicator extends Module implements IMinecraft {
             canvas.restore();
         }
 
-        // === Skia 部分 1:1：startRotate(xPos, yPos, -animatedAngle) ===
+
         canvas.save();
         canvas.translate(cachedXPos, cachedYPos);
         canvas.rotate(-animatedAngle);
         canvas.translate(-cachedXPos, -cachedYPos);
 
-        // 红光 blur 圆（Nitro: factor>0 时 0xFF1500 blur6 r5 at (xPos+30, yPos-2)）
+
         if (factor > 0) {
             try (Paint paint = new Paint()) {
                 int alpha = (int) (255 * factor);
@@ -206,7 +185,7 @@ public class GappleIndicator extends Module implements IMinecraft {
             }
         }
 
-        // 数量文字（Nitro: FontSet.SF_BOLD 18 drawCenteredString at (xPos+28.5, yPos+8)）
+
         Font font = SkiaFontManager.getFont("nitro-sf-bold", 18f * 0.5f);
         if (font != null) {
             SkiaRenderer.drawCenteredString(canvas, getItemCount(targetItem) + "",
@@ -216,7 +195,7 @@ public class GappleIndicator extends Module implements IMinecraft {
         canvas.restore();
     }
 
-    /** 物品 sprite 绘制 + RGB 染色（对应 Nitro RenderSystem.setShaderColor(r,g,b,1) + drawItem） */
+
     private void drawItemSprite(Canvas canvas, Image atlas, Sprite sprite,
                                 float x, float y, float size, float r, float g, float b) {
         Rect src = Rect.makeXYWH(
@@ -235,7 +214,7 @@ public class GappleIndicator extends Module implements IMinecraft {
         }
     }
 
-    // ========== Nitro 计数缓存（1:1）==========
+
 
     public int getItemCount(Item item) {
         long currentTime = System.currentTimeMillis();
@@ -258,11 +237,9 @@ public class GappleIndicator extends Module implements IMinecraft {
         return count;
     }
 
-    // ========== 物品 sprite → Skia Image（TargetHudModule 同款模式）==========
 
-    /**
-     * 1.21.11 物品 sprite（ItemModelManager.updateForNonLivingEntity(GUI) → ItemRenderState.getParticleSprite）
-     */
+
+
     private Sprite getItemSprite(Item item) {
         if (cachedSprite != null && cachedSpriteItem == item) return cachedSprite;
         try {
@@ -280,7 +257,7 @@ public class GappleIndicator extends Module implements IMinecraft {
         return null;
     }
 
-    /** 物品 atlas GL 贴图 → Skia Image（按 glId 缓存） */
+
     private Image getAtlasImage(Sprite sprite) {
         try {
             AbstractTexture texture = mc.getTextureManager().getTexture(sprite.getAtlasId());

@@ -3,14 +3,13 @@ package com.eastern.config.impl;
 import com.eastern.Eastern;
 import com.eastern.config.Config;
 import com.eastern.module.impl.hud.HUDModule;
+import com.eastern.module.impl.render.ClickGui;
 import com.eastern.module.Module;
 import com.eastern.module.value.Value;
 import com.eastern.module.value.impl.*;
 import com.google.gson.*;
 
-import java.io.FileReader;
-import java.io.PrintWriter;
-
+// 模块配置的 JSON 格式：开关/按键/数值/HUD 位置全序列化进来，读的时候逐个还原
 public final class ModuleConfig extends Config {
     private final Gson gson = new GsonBuilder().setPrettyPrinting().create();
 
@@ -38,15 +37,20 @@ public final class ModuleConfig extends Config {
                     moduleObject.addProperty("scale", hudMod.getScale());
                 }
 
+
+                if (module instanceof ClickGui clickGuiMod
+                        && clickGuiMod.getLayoutData() != null
+                        && !clickGuiMod.getLayoutData().isBlank()) {
+                    moduleObject.addProperty("layout", clickGuiMod.getLayoutData());
+                }
+
                 if (!module.getValues().isEmpty()) {
                     moduleObject.add("values", this.serializeValues(module));
                 }
                 jsonObject.add(module.getName(), moduleObject);
             }
 
-            try (final PrintWriter writer = new PrintWriter(this.getFile())) {
-                writer.println(this.gson.toJson(jsonObject));
-            }
+            this.writeJsonUtf8(this.gson.toJson(jsonObject));
         } catch (final Exception exception) {
             Eastern.logger.debug("Failed to save config: {}. Error: {}", this.getName(), exception.getMessage());
         }
@@ -54,12 +58,11 @@ public final class ModuleConfig extends Config {
 
     @Override
     public void load() {
-        if (!this.getFile().exists()) {
-            return;
-        }
+        final String content = this.readJsonUtf8();
+        if (content == null) return;
 
-        try (final FileReader fileReader = new FileReader(this.getFile())) {
-            final JsonElement jsonElement = JsonParser.parseReader(fileReader);
+        try {
+            final JsonElement jsonElement = JsonParser.parseString(content);
             if (jsonElement == null || !jsonElement.isJsonObject()) {
                 return;
             }
@@ -86,6 +89,7 @@ public final class ModuleConfig extends Config {
                 case NumberValue num -> valuesObject.addProperty(num.getName(), num.getValue());
                 case ModeValue mode -> valuesObject.addProperty(mode.getName(), mode.getValue());
                 case ColorValue color -> valuesObject.addProperty(color.getName(), color.getValue().getRGB());
+                case StringValue str -> valuesObject.addProperty(str.getName(), str.getValue());
                 case MultiBoolValue multi -> {
                     final JsonObject multiObject = new JsonObject();
                     for (final BoolValue child : multi.getValues()) {
@@ -129,6 +133,17 @@ public final class ModuleConfig extends Config {
             }
         }
 
+
+        if (module instanceof ClickGui clickGuiMod && moduleObject.has("layout")) {
+            try {
+                final String layout = moduleObject.get("layout").getAsString();
+                if (layout != null && !layout.isBlank()) {
+                    clickGuiMod.setLayoutData(layout);
+                }
+            } catch (final Exception ignored) {
+            }
+        }
+
         if (moduleObject.has("values") && !module.getValues().isEmpty()) {
             final JsonObject valuesObject = moduleObject.getAsJsonObject("values");
             for (final Value value : module.getValues()) {
@@ -142,6 +157,7 @@ public final class ModuleConfig extends Config {
                         case NumberValue num -> num.setValue(element.getAsFloat());
                         case ModeValue mode -> mode.setValue(element.getAsString());
                         case ColorValue color -> color.setValue(new java.awt.Color(element.getAsInt()));
+                        case StringValue str -> str.setValue(element.getAsString());
                         case MultiBoolValue multi when element.isJsonObject() -> {
                             final JsonObject multiObject = element.getAsJsonObject();
                             for (final BoolValue child : multi.getValues()) {

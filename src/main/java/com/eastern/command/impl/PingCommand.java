@@ -5,9 +5,8 @@ import com.eastern.util.IMinecraft;
 import com.eastern.util.Util;
 import net.minecraft.util.Formatting;
 
-/**
- * Ping 命令（参考 LiquidBounce CommandPing）：显示当前延迟。
- */
+
+// .ping：查当前服务器延迟
 public final class PingCommand extends Command implements IMinecraft {
 
     public PingCommand() {

@@ -2,6 +2,7 @@ package com.eastern.event.base;
 
 import lombok.Getter;
 
+// 事件基类：cancel 后监听器就收不到后续处理；StateEvent 分 pre/post 两阶段
 @Getter
 public class Event {
     private boolean cancelled;

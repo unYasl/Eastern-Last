@@ -6,6 +6,7 @@ import lombok.experimental.UtilityClass;
 
 import java.awt.*;
 
+// 颜色工具：调透明度、按血量混色、颜色插值都在这里
 @UtilityClass
 public class ColorUtil implements IMinecraft {
 

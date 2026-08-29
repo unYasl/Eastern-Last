@@ -5,6 +5,7 @@ import lombok.Setter;
 
 @Getter
 @Setter
+// 带缓动函数的数值动画：从起点滑到目标，换目标会自动重开
 public class EasingAnimation {
 
     private Easing easing;

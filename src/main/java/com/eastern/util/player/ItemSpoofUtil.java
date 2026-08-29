@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.experimental.UtilityClass;
 import net.minecraft.item.ItemStack;
 
+// 假手持物品：spoofing 期间渲染时把主手换成指定槽位的物品，骗过服务端和旁观者
 @Getter
 @UtilityClass
 public class ItemSpoofUtil implements IMinecraft {

@@ -7,16 +7,16 @@ import com.eastern.module.impl.combat.Aura;
 import com.eastern.module.impl.combat.AutoClicker;
 import com.eastern.module.impl.combat.SuperKnockback;
 import com.eastern.module.impl.combat.Velocity;
-import com.eastern.module.impl.exploits.Disabler;
 import com.eastern.module.impl.exploits.Regen;
 
 import com.eastern.module.impl.hud.ArrayListModule;
+import com.eastern.module.impl.hud.KeystrokesModule;
 import com.eastern.module.impl.hud.MusicHudModule;
+import com.eastern.module.impl.hud.OpalDynamicIslandModule;
 import com.eastern.module.impl.hud.PotionHudModule;
 import com.eastern.module.impl.hud.ScaffoldCounterModule;
 import com.eastern.module.impl.hud.ScoreboardModule;
 import com.eastern.module.impl.hud.SessionInfoModule;
-import com.eastern.module.impl.hud.SpotifyModule;
 import com.eastern.module.impl.hud.TargetHudModule;
 import com.eastern.module.impl.hud.UHCPlayerListModule;
 import com.eastern.module.impl.hud.WatermarkModule;
@@ -34,6 +34,8 @@ import lombok.Getter;
 
 import java.lang.reflect.Field;
 import java.util.*;
+
+///////////////////////////模块管理器，我注册没分类瞎几把找地方注册的//////////////////////////////////
 
 @Getter
 public class ModuleManager implements IMinecraft {
@@ -55,8 +57,9 @@ public class ModuleManager implements IMinecraft {
                 new ScaffoldCounterModule(),
                 new SessionInfoModule(),
                 new ScoreboardModule(),
-                new SpotifyModule(),
                 new UHCPlayerListModule(),
+                new KeystrokesModule(),
+                new OpalDynamicIslandModule(),
 
                 new WorldTweaks(),
                 new AntiBot(),
@@ -67,7 +70,6 @@ public class ModuleManager implements IMinecraft {
                 new SuperKnockback(),
                 new Targets(),
                 new Teams(),
-                new Disabler(),
 
                 new DamageTint(),
 
@@ -81,6 +83,10 @@ public class ModuleManager implements IMinecraft {
                 new Brightness(),
                 new NoHurtCam(),
                 new GappleIndicator(),
+                new NameTagsModule(),
+                new HitEffectModule(),
+                new OldHittingModule(),
+                new AiPaiSimulatorModule(),
                 new ItemPhysics(),
                 new KeepSprint(),
                 new NoJumpDelay(),
@@ -105,6 +111,7 @@ public class ModuleManager implements IMinecraft {
 
     private void reflectModuleValues(Module module) {
         try {
+            // 反射扫一遍模块字段，Value 类型的全收进来，ClickGui 才有得显示
             Class<?> clazz = module.getClass();
             while (clazz != null && clazz != Object.class) {
                 for (Field field : clazz.getDeclaredFields()) {
@@ -136,7 +143,7 @@ public class ModuleManager implements IMinecraft {
         return clazz.cast(moduleMap.get(clazz.getSimpleName()));
     }
 
-    /** 按分类取模块（Nitro ClickGUI PanelComponent 用，保持注册顺序） */
+
     public List<Module> getModulesByCategory(Category category) {
         List<Module> result = new ArrayList<>();
         for (Module module : moduleMap.values()) {

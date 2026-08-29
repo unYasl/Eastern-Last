@@ -17,6 +17,7 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
+// FFmpeg 解视频帧转 Skia 图片，主菜单的背景视频播放就靠它
 public final class VideoPlaybackUtil implements AutoCloseable {
     private static final int MAX_DECODE_WIDTH = 1280;
     private static final int MAX_DECODE_HEIGHT = 720;

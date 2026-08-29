@@ -16,6 +16,7 @@ import org.lwjgl.glfw.GLFW;
 
 import java.awt.*;
 
+// 屏幕通用输入框：带光标、全选、密码模式和粘贴
 @Getter @Setter
 public class AdaptiveTextBox implements IMinecraft {
     private float x, y, width, height;

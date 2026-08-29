@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+// 字体从这里取：按 字体名+字号+缩放 缓存 TrueTypeFont，没加载过的先 load
 public final class FontManager implements IMinecraft {
     private final Map<String, TrueTypeFont> fontCache = new ConcurrentHashMap<>();
     private final Map<String, Font> rawCache = new ConcurrentHashMap<>();

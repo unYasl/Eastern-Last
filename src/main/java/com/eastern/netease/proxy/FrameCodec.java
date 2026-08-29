@@ -6,21 +6,16 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
-/**
- * MC 协议帧编解码（Nirvana MessageDeserializer21Bit/MessageSerializer21Bit 1:1 移植）。
- * <p>
- * 帧结构：[长度 VarInt（≤3字节）][payload]。
- * payload 内含 [packetId VarInt][data]。
- * 压缩启用后：[长度][解压后长度 VarInt][zlib 数据]，解压后长度=0 表示本帧未压缩。
- */
+
+// Minecraft 协议的帧编解码：VarInt、长度前缀帧读写，还有内存里读包的 Reader/Writer
 public final class FrameCodec {
 
     private FrameCodec() {
     }
 
-    /* ===== VarInt ===== */
 
-    /** 从流中读取 VarInt（最多 5 字节）。 */
+
+
     public static int readVarInt(InputStream in) throws IOException {
         int value = 0;
         int length = 0;
@@ -34,7 +29,7 @@ public final class FrameCodec {
         return value | (b << (length * 7));
     }
 
-    /** VarInt 字节数。 */
+
     public static int varIntSize(int value) {
         int size = 1;
         while ((value & ~0x7F) != 0) {
@@ -60,12 +55,9 @@ public final class FrameCodec {
         return out;
     }
 
-    /* ===== 帧 ===== */
 
-    /**
-     * 读一帧（21Bit 长度限制版：长度前缀最多 3 字节）。
-     * 返回 payload（含 packetId），流关闭/EOF 返回 null。
-     */
+
+
     public static byte[] readFrame(InputStream in) throws IOException {
         int length = 0;
         int shift = 0;
@@ -73,14 +65,14 @@ public final class FrameCodec {
         while (prefix < 3) {
             int b = in.read();
             if (b < 0) {
-                if (prefix == 0) return null; // 干净的流结束
+                if (prefix == 0) return null;
                 throw new EOFException("Frame prefix EOF");
             }
             length |= (b & 0x7F) << shift;
             shift += 7;
             prefix++;
             if ((b & 0x80) == 0) {
-                // 前缀结束
+
                 if (length < 0 || length > 0x1FFFFF) throw new IOException("Frame too large: " + length);
                 byte[] payload = new byte[length];
                 readFully(in, payload);
@@ -99,14 +91,14 @@ public final class FrameCodec {
         }
     }
 
-    /** 写一帧（含长度前缀）。 */
+
     public static void writeFrame(OutputStream out, byte[] payload) throws IOException {
         writeVarInt(out, payload.length);
         out.write(payload);
         out.flush();
     }
 
-    /** 组装一帧（长度+payload）。 */
+
     public static byte[] buildFrame(byte[] payload) {
         byte[] prefix = encodeVarInt(payload.length);
         byte[] out = new byte[prefix.length + payload.length];
@@ -115,9 +107,9 @@ public final class FrameCodec {
         return out;
     }
 
-    /* ===== payload 内部读取（packetId + 字段） ===== */
 
-    /** 简易游标读缓冲。 */
+
+
     public static final class Reader {
         private final byte[] buf;
         private int pos;
@@ -167,20 +159,20 @@ public final class FrameCodec {
             return readBytes(buf.length - pos);
         }
 
-        /** MC 字符串：[len VarInt][UTF-8 bytes]。 */
+
         public String readString() {
             int len = readVarInt();
             return new String(readBytes(len), StandardCharsets.UTF_8);
         }
 
-        /** MC byte[]：[len VarInt][bytes]。 */
+
         public byte[] readByteArray() {
             int len = readVarInt();
             return readBytes(len);
         }
     }
 
-    /** 简易写入缓冲。 */
+
     public static final class Writer {
         private java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream(64);
 
@@ -221,7 +213,7 @@ public final class FrameCodec {
             return bos.toByteArray();
         }
 
-        /** 直接作为 payload（前面补 packetId）。 */
+
         public byte[] toPayload(int packetId) {
             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream(bos.size() + 5);
             try {

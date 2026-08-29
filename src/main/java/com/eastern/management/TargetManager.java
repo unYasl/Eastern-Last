@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Getter
+// 每 tick 把世界里的活体实体捞成目标池，Aura/TargetHud 都从这拿
 public class TargetManager implements IMinecraft {
     private final List<LivingEntity> targets = new ArrayList<>();
 

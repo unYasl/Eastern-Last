@@ -14,20 +14,8 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
 
-/**
- * FallingPlayerSIM - 移植自 SSNG 的 FallingPlayer（重命名防止与 Eastern 已有的 FallingPlayer 冲突）
- *
- * 移植说明：
- * - 与 Eastern 已有的 FallingPlayer 区别：
- *   * SSNG 用 BlockHitResult + RayCastUtils.raycast 检测落地（精确）
- *   * Eastern 已有的用 BlockPos.ofFloored + BlockUtil.isPlaceable（简化）
- * - SSNG 的 findCollision 用 9 个角点 rayTrace（更精确）
- * - Eastern 已有的只检测中心点
- * - SSNG 用 eyePos + rayTraceHit 精确判断 onGround
- * - Eastern 已有的用 y - 0.1 简化判断
- *
- * 本类完整移植 SSNG 的精确版本，保留 SSNG 的所有逻辑，不做任何裁剪
- */
+
+// 本地模拟自由落体/弹跳轨迹（纯客户端，不碰服务端），算落点、预测能不能落地用
 @Getter
 @Setter
 public class FallingPlayerSIM {
@@ -60,11 +48,9 @@ public class FallingPlayerSIM {
         this.eyePos = mc.player.getEyePos();
     }
 
-    /**
-     * 每 tick 模拟玩家运动（只模拟空中）
-     * 移植自 SSNG FallingPlayer.calculateForTick
-     */
+
     private void calculateForTick() {
+        // 一 tick 的物理推演：先吃移动输入加速，再加重力、接地判定和 0.91/0.98 阻尼，跟服务端手感对齐
         float dragX = 0.91f;
         float dragZ = dragX;
         float dragY = 0.98f;
@@ -85,10 +71,7 @@ public class FallingPlayerSIM {
         );
     }
 
-    /**
-     * 更新落地状态（移植自 SSNG updateGroundState）
-     * 用 rayTrace 检测脚下 0.2 格是否有方块（精确版）
-     */
+
     private void updateGroundState() {
         Vec3d center = new Vec3d(x, y, z);
         Vec3d down = center.add(0, -0.2, 0);
@@ -101,9 +84,7 @@ public class FallingPlayerSIM {
         }
     }
 
-    /**
-     * 更新速度（移植自 SSNG updateVelocity）
-     */
+
     private void updateVelocity(float speed, Vec3d input) {
         double lengthSquared = input.lengthSquared();
         if (lengthSquared < 1.0E-7D) {
@@ -120,19 +101,14 @@ public class FallingPlayerSIM {
         this.motion = this.motion.add(inputX, 0, inputZ);
     }
 
-    /**
-     * 模拟指定 ticks 数（移植自 SSNG calculate）
-     */
+
     public void calculate(int ticks) {
         for (int i = 0; i < ticks; i++) {
             calculateForTick();
         }
     }
 
-    /**
-     * 查找碰撞点（移植自 SSNG findCollision）
-     * 用 9 个角点 rayTrace 检测（玩家碰撞箱的 9 个采样点）
-     */
+
     public BlockPos findCollision(int ticks) {
         float w = mc.player != null ? mc.player.getWidth() / 2f : 0.3f;
         for (int i = 0; i < ticks; i++) {
@@ -154,16 +130,13 @@ public class FallingPlayerSIM {
         return null;
     }
 
-    /**
-     * rayTrace 单点（移植自 SSNG rayTraceHit）
-     * 适配 Eastern：用 mc.world.raycast 替代 SSNG 的 RayCastUtils.raycast
-     */
+
     private BlockHitResult rayTraceHit(Vec3d start, Vec3d end) {
         double distance = start.distanceTo(end);
         if (distance < 1.0E-7D) return null;
-        // 用 RotationUtils.getRotationByVector 计算 start→end 的旋转
+
         Rotation rotation = RotationUtils.getRotationByVector(start, end, false);
-        // 用原版 raycast 替代 SSNG 的 RayCastUtils.raycast
+
         Vec3d direction = end.subtract(start).normalize();
         Vec3d endPos = start.add(direction.multiply(distance));
         return mc.world.raycast(new RaycastContext(
@@ -174,9 +147,7 @@ public class FallingPlayerSIM {
         ));
     }
 
-    /**
-     * 检查 rayTrace 是否命中 BLOCK 且面为 UP（移植自 SSNG rayTrace）
-     */
+
     private BlockPos rayTrace(Vec3d start, Vec3d end) {
         BlockHitResult result = rayTraceHit(start, end);
         if (result != null && result.getType() == HitResult.Type.BLOCK && result.getSide() == Direction.UP) {
@@ -185,16 +156,12 @@ public class FallingPlayerSIM {
         return null;
     }
 
-    /**
-     * 获取预测后的 eye 位置（新建对象返回，移植自 SSNG getEyePos）
-     */
+
     public Vec3d getEyePos() {
         return eyePos.add(0);
     }
 
-    /**
-     * 获取预测后的玩家位置
-     */
+
     public Vec3d getPos() {
         return new Vec3d(x, y, z);
     }

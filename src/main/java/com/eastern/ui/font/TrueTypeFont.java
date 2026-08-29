@@ -20,6 +20,7 @@ public class TrueTypeFont implements IMinecraft {
     private final float fontHeight;
     private final float scale;
 
+    // 排版结果 LRU 缓存，超 8964 条自动丢最旧的
     private final Map<String, GlyphLayout> cache = new LinkedHashMap<>(512, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, GlyphLayout> eldest) {

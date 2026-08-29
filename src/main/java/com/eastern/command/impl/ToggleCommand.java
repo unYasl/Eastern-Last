@@ -8,6 +8,7 @@ import com.eastern.util.Util;
 import java.util.ArrayList;
 import java.util.List;
 
+// .toggle：开关模块
 public final class ToggleCommand extends Command {
 
     public ToggleCommand() {

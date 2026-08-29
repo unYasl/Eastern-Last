@@ -1,5 +1,6 @@
 package com.eastern.util;
 
+// 界面用的数学小工具，插值缓动和点选判断都扔这
 public final class UiMathUtil {
     private UiMathUtil() {
     }

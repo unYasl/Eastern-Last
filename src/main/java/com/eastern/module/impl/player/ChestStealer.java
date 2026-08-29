@@ -13,6 +13,8 @@ import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
 import net.minecraft.screen.GenericContainerScreenHandler;
 import net.minecraft.screen.slot.Slot;
 
+// 开箱自动全拿，可只挑有用的，拿完自动关箱
+///Remix遗留产物，无法绕过
 public class ChestStealer extends Module {
     private final BoolValue onlyBest = new BoolValue("Only Best", true);
 

@@ -4,6 +4,7 @@ import lombok.experimental.UtilityClass;
 
 import java.security.SecureRandom;
 
+// 随机数工具：区间随机数统一走 SecureRandom
 @UtilityClass
 public class MathUtil {
     private final SecureRandom random = new SecureRandom();

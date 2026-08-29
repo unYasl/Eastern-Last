@@ -9,6 +9,7 @@ import org.lwjgl.opengl.GL30;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
+// 背景模糊：先把屏幕/后缓冲抓成快照，再套高斯滤镜画回，磨砂玻璃效果都靠它
 public final class BlurUtil {
     private static int backbufferCopyTextureId;
     private static int backbufferCopyWidth = -1;
@@ -75,10 +76,7 @@ public final class BlurUtil {
         }
     }
 
-    /**
-     * 捕获当前 backbuffer（半分辨率 GL 快照，BGRA→RGBA / 行序为 GL 底朝上）。
-     * 同一帧内可多处复用（一次 glReadPixels），调用方负责 close。
-     */
+
     public static Image captureBackbuffer(int width, int height) {
         if (width <= 0 || height <= 0) return null;
 
@@ -125,10 +123,7 @@ public final class BlurUtil {
         }
     }
 
-    /**
-     * 绘制 {@link #captureBackbuffer} 的快照：物理坐标全屏铺满（内部 Y 翻转 + blur filter）。
-     * 调用方可先 clip 圆角/矩形区域实现局部 backdrop blur；clip 在 device 空间跨 resetMatrix 生效。
-     */
+
     public static void drawCapturedBackbuffer(Canvas canvas, Image captured, int width, int height,
                                               float blurSigma, float alpha) {
         if (canvas == null || captured == null || captured.isClosed() || width <= 0 || height <= 0) return;

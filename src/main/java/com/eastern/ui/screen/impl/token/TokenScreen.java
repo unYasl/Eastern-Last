@@ -23,6 +23,7 @@ import java.net.http.HttpResponse;
 import java.util.Optional;
 import java.util.UUID;
 
+// 粘贴微软 token 登录的界面：Access Token 直验，Refresh Token 走 MSA→XBL→XSTS→MC 换链
 public class TokenScreen extends AbstractScreen {
     private final Screen parent;
     private AdaptiveTextBox tokenBox;

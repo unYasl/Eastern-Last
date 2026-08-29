@@ -9,6 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+// 鼠标事件钩子：启动欢迎页开着时抢走点击/滚轮，原版逻辑先靠边
 @Mixin(Mouse.class)
 public abstract class MixinMouse {
     @Shadow

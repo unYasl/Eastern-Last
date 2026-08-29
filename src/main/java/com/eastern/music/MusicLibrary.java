@@ -21,28 +21,11 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * 网易云音乐曲库客户端 —— 对接自部署 NeteaseCloudMusicApi（主人服务器）。
- * <p>
- * 用到的接口（NcmApi 标准，零改动部署即可用）：
- * <ul>
- *   <li>{@code GET /search?keywords=&limit=} — 搜索，返回歌曲 id 列表</li>
- *   <li>{@code GET /song/detail?ids=a,b,c} — 批量详情：标题 / 艺人 / 封面(al.picUrl) / 时长(dt)</li>
- *   <li>{@code GET /song/url/v1?id=&level=lossless} — 播放地址（mp3/flac 按可版权，直链 CDN）</li>
- * </ul>
- * 播放直链交给 {@link MusicPlayerEngine}（FFmpeg 全格式流式解码）。
- * <p>
- * 服务器部署（三选一）：
- * <pre>
- * docker run -d -p 3000:3000 binaryify/netease_cloud_music_api
- * # 或 npx NeteaseCloudMusicApi
- * # 或 git clone https://github.com/Binaryify/NeteaseCloudMusicApi && node app.js
- * </pre>
- * 客户端 Server URL 填 http://你的服务器:3000
- */
+
+// 网易云音乐的 API 封装（走第三方代理服务）：搜索/歌单/播放地址/二维码登录/cookie 维护/封面缓存
 public final class MusicLibrary {
 
-    /** 一首歌（网易云元数据，播放直链按需解析——CDN 链接有时效） */
+
     public record Song(String id, String title, String artist, String coverUrl, long durationMs) {}
 
     public enum LoadState { IDLE, LOADING, ERROR }
@@ -53,16 +36,16 @@ public final class MusicLibrary {
             .build();
     private static final Gson GSON = new Gson();
 
-    /** 伪装国内 IP：服务器在海外，网易云对海外匿名请求一律返回 url=null，必须带 realIP */
+
     private static final String REAL_IP = "116.25.146.177";
 
-    /** 封面缓存：url → Image（null=失败，防重复请求） */
+
     private static final Map<String, Image> COVER_CACHE = new ConcurrentHashMap<>();
     private static final Map<String, CompletableFuture<?>> COVER_PENDING = new ConcurrentHashMap<>();
 
     private MusicLibrary() {}
 
-    /** 相对路径 → 绝对 URL（base 去尾斜杠） */
+
     public static String resolve(String base, String path) {
         if (base == null || base.isBlank()) return null;
         String b = base.endsWith("/") ? base.substring(0, base.length() - 1) : base;
@@ -73,20 +56,20 @@ public final class MusicLibrary {
         HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url))
                 .timeout(Duration.ofSeconds(10))
                 .header("User-Agent", "EasternClient");
-        if (!cookieJar.isEmpty()) b.header("Cookie", cookieJar);   // 登录态（VIP 歌曲直链必需）
+        if (!cookieJar.isEmpty()) b.header("Cookie", cookieJar);
         return b.GET().build();
     }
 
-    /* ===== 账号登录（二维码扫码，cookie 由客户端持有并随请求回传） ===== */
 
-    /** 本地 cookie jar："k=v; k2=v2"，qr 登录成功后含 MUSIC_U（VIP 凭证） */
+
+
     private static volatile String cookieJar = "";
 
     public static String cookieHeader() { return cookieJar; }
 
     public static void clearCookie() { cookieJar = ""; }
 
-    /** 把 "k=v; k2=v2"（Set-Cookie 或 body cookie 字段）合并进 jar（同名覆盖） */
+
     public static void mergeCookie(String raw) {
         if (raw == null || raw.isBlank()) return;
         Map<String, String> jar = new LinkedHashMap<>();
@@ -107,14 +90,14 @@ public final class MusicLibrary {
         cookieJar = sb.toString();
     }
 
-    /** 响应 Set-Cookie 头 → jar */
+
     private static void captureCookies(HttpResponse<String> resp) {
         List<String> sets = resp.headers().map().get("set-cookie");
         if (sets == null || sets.isEmpty()) return;
         mergeCookie(String.join("; ", sets));
     }
 
-    /** 生成二维码登录 key */
+
     public static CompletableFuture<String> qrKey(String baseUrl) {
         String url = resolve(baseUrl, "/login/qr/key?timestamp=" + System.currentTimeMillis() + "&realIP=" + REAL_IP);
         return getString(url).thenApply(body -> {
@@ -123,7 +106,7 @@ public final class MusicLibrary {
         });
     }
 
-    /** 生成二维码图片（data URL：data:image/png;base64,xxx） */
+
     public static CompletableFuture<String> qrImage(String baseUrl, String key) {
         String url = resolve(baseUrl, "/login/qr/create?key=" + key + "&qrimg=true&timestamp="
                 + System.currentTimeMillis() + "&realIP=" + REAL_IP);
@@ -134,7 +117,7 @@ public final class MusicLibrary {
         });
     }
 
-    /** 扫码状态：800 过期 / 801 待扫码 / 802 已扫待确认 / 803 成功（cookie 为 VIP 凭证） */
+
     public record QrCheck(int code, String cookie) {}
 
     public static CompletableFuture<QrCheck> qrCheck(String baseUrl, String key) {
@@ -149,7 +132,7 @@ public final class MusicLibrary {
         });
     }
 
-    /** 已登录用户（昵称/头像），未登录返回 null */
+
     public record NeteaseUser(String nickname, String avatarUrl) {}
 
     public static CompletableFuture<NeteaseUser> loginStatus(String baseUrl) {
@@ -170,7 +153,7 @@ public final class MusicLibrary {
         });
     }
 
-    /** 退出登录：清服务器 session + 本地 cookie */
+
     public static void logout(String baseUrl) {
         String url = resolve(baseUrl, "/logout?realIP=" + REAL_IP);
         if (url != null) getString(url).handle((b, e) -> null);
@@ -183,12 +166,12 @@ public final class MusicLibrary {
                     if (resp.statusCode() / 100 != 2) {
                         throw new IllegalStateException("HTTP " + resp.statusCode());
                     }
-                    captureCookies(resp);   // qr/check 等接口经 Set-Cookie 下发凭证
+                    captureCookies(resp);
                     return resp.body();
                 });
     }
 
-    /** 搜索：/search 取 ids → /song/detail 批量详情（封面/艺人/时长一次拿全） */
+
     public static CompletableFuture<List<Song>> search(String baseUrl, String keywords, int limit) {
         String kw = URLEncoder.encode(keywords, StandardCharsets.UTF_8);
         String searchUrl = resolve(baseUrl, "/search?keywords=" + kw + "&limit=" + limit + "&realIP=" + REAL_IP);
@@ -220,7 +203,7 @@ public final class MusicLibrary {
         });
     }
 
-    /** 歌单曲目：/playlist/track/all?id=&limit= — 打开 Music 页自动填充默认列表（结构与 song/detail 一致） */
+
     public static CompletableFuture<List<Song>> playlistTracks(String baseUrl, String playlistId, int limit) {
         String url = resolve(baseUrl, "/playlist/track/all?id=" + playlistId + "&limit=" + limit + "&realIP=" + REAL_IP);
         if (url == null) {
@@ -233,7 +216,7 @@ public final class MusicLibrary {
         });
     }
 
-    /** song/detail 与 playlist/track/all 共用的 songs[] 解析（ar/al/dt 字段同构） */
+
     private static List<Song> parseSongs(JsonArray songs) {
         List<Song> out = new ArrayList<>(songs.size());
         for (JsonElement e : songs) {
@@ -259,10 +242,7 @@ public final class MusicLibrary {
         return out;
     }
 
-    /**
-     * 解析播放直链：优先 /song/url/v1（无损档位），失败/为空回退旧版 /song/url?id=。
-     * 返回 null 表示版权不可播（VIP/试听由 freeTrialInfo 判定，需服务器带 cookie 登录才有链接）。
-     */
+
     public static CompletableFuture<String> resolveStreamUrl(String baseUrl, String songId) {
         String v1Url = resolve(baseUrl, "/song/url/v1?id=" + songId + "&level=lossless&realIP=" + REAL_IP);
         if (v1Url == null) {
@@ -272,7 +252,7 @@ public final class MusicLibrary {
                 .handle((body, ex) -> ex == null ? parseSongUrl(body) : null)
                 .thenCompose(url -> {
                     if (url != null) return CompletableFuture.completedFuture(url);
-                    // 旧版 NcmApi 无 /song/url/v1（404/500）→ 回退旧端点
+
                     String legacy = resolve(baseUrl, "/song/url?id=" + songId + "&realIP=" + REAL_IP);
                     if (legacy == null) return CompletableFuture.completedFuture(null);
                     return getString(legacy)
@@ -280,7 +260,7 @@ public final class MusicLibrary {
                 });
     }
 
-    /** data[0].url 解析 + 试听片段判定（v1 与旧端点返回结构一致） */
+
     private static String parseSongUrl(String body) {
         try {
             JsonObject root = GSON.fromJson(body, JsonObject.class);
@@ -288,7 +268,7 @@ public final class MusicLibrary {
             if (data == null || data.isEmpty()) return null;
             JsonObject d = data.get(0).getAsJsonObject();
             if (d.has("freeTrialInfo") && !d.get("freeTrialInfo").isJsonNull()) {
-                return null;   // 试听片段不播
+                return null;
             }
             return d.has("url") && !d.get("url").isJsonNull() ? d.get("url").getAsString() : null;
         } catch (Throwable t) {
@@ -300,12 +280,12 @@ public final class MusicLibrary {
         return obj.has(key) && !obj.get(key).isJsonNull() ? obj.get(key).getAsString() : def;
     }
 
-    /** 封面：缓存命中直接返回；未加载返回 null 并触发异步下载（下一帧就有） */
+
     public static Image cover(String coverUrl) {
         if (coverUrl == null || coverUrl.isEmpty()) return null;
         Image cached = COVER_CACHE.get(coverUrl);
         if (cached != null) return cached;
-        if (COVER_CACHE.containsKey(coverUrl)) return null;   // 失败缓存
+        if (COVER_CACHE.containsKey(coverUrl)) return null;
 
         COVER_PENDING.computeIfAbsent(coverUrl, u -> downloadCover(u).whenComplete((img, err) -> {
             COVER_CACHE.put(u, err == null ? img : null);
@@ -314,7 +294,7 @@ public final class MusicLibrary {
         return null;
     }
 
-    /** 封面 LRU 上限：超过 200 张清最旧（Image 须 close，但 skija GC 兜底，这里显式不 close 防 UI 正在画） */
+
     public static void trimCovers() {
         if (COVER_CACHE.size() <= 256) return;
         List<String> keys = new ArrayList<>(COVER_CACHE.keySet());
@@ -345,13 +325,13 @@ public final class MusicLibrary {
         }
     }
 
-    /** 搜索结果会话：保存上次搜索的关键词与结果（页面切走再回来不丢） */
+
     public static final class SearchSession {
         public String keywords = "";
         public List<Song> results = new ArrayList<>();
         public LoadState state = LoadState.IDLE;
         public String error;
-        /** 播放队列（搜索结果即队列），currentIndex 指向当前曲目 */
+
         public int currentIndex = -1;
 
         public Song current() {

@@ -3,6 +3,7 @@ package com.eastern.command.impl;
 import com.eastern.Eastern;
 import com.eastern.command.Command;
 import com.eastern.config.Config;
+import com.eastern.config.ConfigManager;
 import com.eastern.config.impl.ModuleConfig;
 import com.eastern.util.Util;
 import net.minecraft.util.Formatting;
@@ -10,6 +11,7 @@ import net.minecraft.util.Formatting;
 import java.util.ArrayList;
 import java.util.List;
 
+// .config：配置档案的 save/load/list/delete
 public final class ConfigCommand extends Command {
 
     public ConfigCommand() {
@@ -27,32 +29,30 @@ public final class ConfigCommand extends Command {
 
         switch (action) {
             case "list" -> {
+
+                final List<String> names = ConfigManager.listConfigFiles();
                 Util.log(Formatting.BLUE + "Available configs:");
-                for (final Config config : Eastern.instance.getConfigManager().getConfigs()) {
-                    Util.log("- " + config.getName());
+                for (final String name : names) {
+                    final Config current = Eastern.instance.getConfigManager().getConfig(name);
+                    final String marker = current != null && current == Eastern.instance.getConfigManager().getCurrentProfile()
+                            ? Formatting.GREEN + " (loaded)" : "";
+                    Util.log("- " + name + marker);
                 }
             }
 
             case "save" -> {
-                if (arguments.length < 3) {
-                    final Config defaultConfig = Eastern.instance.getConfigManager().getConfig("Modules");
-                    if (defaultConfig != null) {
-                        defaultConfig.save();
-                        Util.log("Saved default configuration.");
-                    }
-                    return;
-                }
+                final String configName = arguments.length >= 3
+                        ? arguments[2] : ConfigManager.DEFAULT_CONFIG_NAME;
 
-                final String configName = arguments[2];
                 Config targetConfig = Eastern.instance.getConfigManager().getConfig(configName);
-
                 if (targetConfig == null) {
                     targetConfig = new ModuleConfig(configName);
                     Eastern.instance.getConfigManager().addConfigs(targetConfig);
                 }
 
                 targetConfig.save();
-                Util.log(String.format("Saved configuration to " + Formatting.GREEN + "%s.json", configName));
+                Util.log(String.format("Saved configuration to " + Formatting.GREEN + "%s.json",
+                        targetConfig.getName()));
             }
 
             case "load" -> {
@@ -62,14 +62,27 @@ public final class ConfigCommand extends Command {
                 }
 
                 final String configName = arguments[2];
-                final Config targetConfig = Eastern.instance.getConfigManager().getConfig(configName);
 
-                if (targetConfig != null) {
-                    targetConfig.load();
-                    Util.log("Loaded config: " + Formatting.AQUA + targetConfig.getName());
-                } else {
-                    Util.log(Formatting.RED + "Config not found in memory: " + configName);
+                Config targetConfig = Eastern.instance.getConfigManager().getConfig(configName);
+                boolean fromDisk = false;
+                if (targetConfig == null) {
+                    targetConfig = new ModuleConfig(configName);
+                    if (!targetConfig.getFile().isFile()) {
+                        Util.log(Formatting.RED + "Config not found: " + configName);
+                        return;
+                    }
+                    Eastern.instance.getConfigManager().addConfigs(targetConfig);
+                    fromDisk = true;
+                } else if (!targetConfig.getFile().isFile()) {
+                    Util.log(Formatting.RED + "Config file missing: " + configName);
+                    return;
                 }
+
+                targetConfig.load();
+
+                Eastern.instance.getConfigManager().setCurrentProfile(targetConfig);
+                Util.log("Loaded config: " + Formatting.AQUA + targetConfig.getName()
+                        + (fromDisk ? Formatting.GRAY + " (from disk)" : ""));
             }
 
             case "delete" -> {
@@ -79,23 +92,24 @@ public final class ConfigCommand extends Command {
                 }
 
                 final String configName = arguments[2];
-                final Config targetConfig = Eastern.instance.getConfigManager().getConfig(configName);
-
-                if (targetConfig == null) {
-                    Util.log(Formatting.RED + "Config not found: " + configName);
-                    return;
-                }
-                if ("Modules".equalsIgnoreCase(configName)) {
+                if (ConfigManager.DEFAULT_CONFIG_NAME.equalsIgnoreCase(configName)) {
                     Util.log(Formatting.RED + "Cannot delete the default config.");
                     return;
                 }
 
-                final java.io.File file = targetConfig.getFile();
+                Config targetConfig = Eastern.instance.getConfigManager().getConfig(configName);
+                final java.io.File file = targetConfig != null
+                        ? targetConfig.getFile()
+                        : new java.io.File(new java.io.File(com.eastern.Eastern.name, "configs"),
+                        Config.normalizeConfigName(configName).toLowerCase() + ".json");
+
                 if (file.exists() && !file.delete()) {
                     Util.log(Formatting.RED + "Failed to delete config file: " + file.getName());
                     return;
                 }
-                Eastern.instance.getConfigManager().getConfigs().remove(targetConfig);
+                if (targetConfig != null) {
+                    Eastern.instance.getConfigManager().getConfigs().remove(targetConfig);
+                }
                 Util.log("Deleted config: " + Formatting.RED + configName);
             }
         }
@@ -110,9 +124,7 @@ public final class ConfigCommand extends Command {
             completions.add("list");
             completions.add("delete");
         } else if (arguments.length == 3) {
-            for (final Config config : Eastern.instance.getConfigManager().getConfigs()) {
-                completions.add(config.getName());
-            }
+            completions.addAll(ConfigManager.listConfigFiles());
         }
         return completions;
     }

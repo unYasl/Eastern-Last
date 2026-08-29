@@ -1,5 +1,6 @@
 package com.eastern.util.animation;
 
+// 毫秒计时器，动画和延迟判断"到没到时间"都用它
 public class AnimTimeUtil {
     private long lastMS;
 

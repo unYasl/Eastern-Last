@@ -6,6 +6,7 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 
 @UtilityClass
+// 往聊天栏发消息都走这，前缀自动带客户端名字
 public class Util implements IMinecraft{
     public int offGroundTicks, onGroundTicks;
 

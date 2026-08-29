@@ -18,6 +18,7 @@ public class DamageTint extends Module {
     public void onRender2D(Render2DEvent event) {
         if (mc.player == null) return;
 
+        // 血量写死成 5，低血泛红实际不生效，要接 mc.player 的真血量
         float health = 5;
         float factor = 1 - MathHelper.clamp(health, 0, 12) / 12;
 

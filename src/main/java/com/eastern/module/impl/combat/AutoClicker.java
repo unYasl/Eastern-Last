@@ -11,6 +11,7 @@ import com.eastern.util.misc.MathUtil;
 import com.eastern.util.misc.TimerUtil;
 import com.eastern.mixin.accessor.MinecraftClientAccessor;
 
+// AC，间隔在 min~max 随机，jitter 抖视角防检测
 public class AutoClicker extends Module {
     private final ModeValue button = new ModeValue("Button", "Left", "Left", "Right", "Both");
     private final NumberValue leftMinCps = new NumberValue("Left Min CPS", 8, 1, 20, 1, () -> isLeftEnabled());

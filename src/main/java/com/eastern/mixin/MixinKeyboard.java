@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+// 键盘钩子：按键抬起时发 KeyInputEvent（模块快捷键），启动欢迎页也在这抢输入
 @Mixin(Keyboard.class)
 public class MixinKeyboard implements IMinecraft {
 

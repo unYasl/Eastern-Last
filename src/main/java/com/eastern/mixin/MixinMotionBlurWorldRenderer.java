@@ -14,10 +14,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/**
- * 动态模糊：捕获每帧相机矩阵（前后帧对比得出运动速度），渲染完成后应用速度模糊
- * （移植自 PVPUtils MotionBlurLevelRendererMixin，适配 yarn 1.21.11 的 WorldRenderer.render）
- */
+
+// 记录上一帧相机矩阵、算帧间位移喂给运动模糊；首帧 prev 矩阵没就绪，先跳过模糊
 @Mixin(WorldRenderer.class)
 public abstract class MixinMotionBlurWorldRenderer {
     @Unique

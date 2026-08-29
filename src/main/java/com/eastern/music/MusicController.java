@@ -5,6 +5,7 @@ import io.github.humbleui.skija.Image;
 import java.util.Base64;
 
 
+// 音乐模块的门面：歌单加载、播放/切歌、音量随机循环、二维码登录状态机都在这
 public final class MusicController {
 
 
@@ -87,7 +88,7 @@ public final class MusicController {
         MusicLibrary.resolveStreamUrl(SERVER_URL, song.id())
                 .whenComplete((url, err) -> {
                     if (err != null || url == null) {
-                        // 不可播（版权/网络）：通知 + 自动下一首（防死循环：仅当前不是刚跳过的）
+
                         MusicPlayerEngine.INSTANCE.stop();
                         com.eastern.module.impl.hud.notification.NotificationManager.post(
                                 com.eastern.module.impl.hud.notification.NotificationType.WARNING,
@@ -138,7 +139,7 @@ public final class MusicController {
                 })
                 .whenComplete((dataUrl, err) -> {
                     if (err != null || dataUrl == null) {
-                        if (loginState == LoginState.LOADING) loginState = LoginState.EXPIRED; // 失败可点击重试
+                        if (loginState == LoginState.LOADING) loginState = LoginState.EXPIRED;
                         return;
                     }
                     try {
@@ -184,15 +185,15 @@ public final class MusicController {
                     if (key == null) break;
                     MusicLibrary.QrCheck check = MusicLibrary.qrCheck(SERVER_URL, key)
                             .exceptionally(e -> null).join();
-                    if (check == null) continue;   // 网络抖动不终止轮询
+                    if (check == null) continue;
                     switch (check.code()) {
-                        case 800 -> {   // 过期
+                        case 800 -> {
                             loginState = LoginState.EXPIRED;
                             return;
                         }
                         case 801 -> loginState = LoginState.WAIT_SCAN;
                         case 802 -> loginState = LoginState.WAIT_CONFIRM;
-                        case 803 -> {   // 成功：合并 VIP 凭证 + 拉取昵称头像
+                        case 803 -> {
                             MusicLibrary.mergeCookie(check.cookie());
                             MusicLibrary.loginStatus(SERVER_URL).thenAccept(u -> {
                                 if (u != null) {

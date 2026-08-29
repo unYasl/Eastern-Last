@@ -1,5 +1,6 @@
 package com.eastern.util.animation;
 
+// 按帧间隔推进的数值缓动，适合每帧调用（记得先给 delta 赋值）
 public class AnimationUtils {
     public static int delta;
 

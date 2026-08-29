@@ -9,10 +9,8 @@ import net.minecraft.util.Formatting;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * 紧急关闭命令（参考 LiquidBounce CommandPanic）：
- * .panic [all|category] —— 一键关闭模块。默认关闭除 Render/HUD 外的全部（保视觉不炸）。
- */
+
+// .panic：紧急关模块，默认只关非渲染类，保命用的
 public final class PanicCommand extends Command {
 
     public PanicCommand() {

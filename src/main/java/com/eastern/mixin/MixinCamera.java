@@ -14,14 +14,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/**
- * 运动相机 Mixin（移植自 PVPUtils CameraMixin 的 applyMotionCamera 部分）
- *
- * Camera.update 结束时，若玩家处于第三人称且模块启用：
- * 1. 将相机位置设为平滑追逐后的锚点（updateAnchor）
- * 2. 用平滑后的距离向后拉开相机（clipToSpace 计算碰撞距离）
- * 切回第一人称时距离平滑回收为 0
- */
+
+// 相机更新钩子：MotionCamera 的平滑跟随/切回过渡全在这改相机位置
 @Mixin(Camera.class)
 public abstract class MixinCamera implements IMinecraft {
 

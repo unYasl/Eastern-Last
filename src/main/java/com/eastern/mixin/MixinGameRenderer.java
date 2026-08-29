@@ -15,6 +15,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+// 注入世界渲染（GameRenderer）：Render3DEvent 在这发，NoHurtCam 顺手在这拦
 @Mixin(GameRenderer.class)
 public abstract class MixinGameRenderer implements IMinecraft {
 
@@ -25,6 +26,7 @@ public abstract class MixinGameRenderer implements IMinecraft {
     @Final
     private BufferBuilderStorage buffers;
 
+    // 在"渲染完世界、还没画手"的间隙发 3D 渲染事件，ESP 这类世界绘制都挂这
     @Inject(method = "renderWorld", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/GameRenderer;renderHand(FZLorg/joml/Matrix4f;)V"))
     private void renderWorld(RenderTickCounter renderTickCounter, CallbackInfo ci, @Local(ordinal = 0) Matrix4f projectionMatrix, @Local(ordinal = 1) Matrix4f modelViewMatrix) {
         MatrixStack matrixStack = new MatrixStack();

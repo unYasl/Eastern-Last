@@ -2,11 +2,7 @@ package com.eastern.netease;
 
 import java.util.Map;
 
-/**
- * 网易客户端版本 → bootstrap/client.dat MD5 映射
- * （Fantnel Nirvana.Cipher Md5Mapping + EastSideNEL Md5Mapping 合并表）。
- * join server 消息中作为客户端完整性证明。
- */
+
 public final class Md5Mapping {
 
     public record Md5Pair(String bootstrapMd5, String datFileMd5) {
@@ -38,7 +34,7 @@ public final class Md5Mapping {
         return MAPPING.containsKey(version);
     }
 
-    /** 支持的版本列表（错误提示用）。 */
+
     public static java.util.List<String> supportedVersions() {
         return java.util.List.copyOf(MAPPING.keySet());
     }

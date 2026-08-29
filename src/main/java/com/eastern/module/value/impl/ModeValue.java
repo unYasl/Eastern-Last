@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.function.Supplier;
 
 @Getter
+// 下拉选项值，is("xx") 判断当前模式最常用
 public final class ModeValue extends Value {
     private final String[] modes;
     private String value;

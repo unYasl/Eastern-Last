@@ -5,7 +5,7 @@ import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.math.Vec3d;
 
-///BY YASL
+
 public final class MotionCameraManager {
     private static final double STILL_EPSILON_SQR = 0.000004;
     private static final double MAX_FRAME_TIME_SECONDS = 0.05;

@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+// 客户端网络连接：发包走这（PacketEvent），内部 Proxy 类管代理注入
 @Mixin(ClientConnection.class)
 public abstract class MixinClientConnection implements IMinecraft {
 

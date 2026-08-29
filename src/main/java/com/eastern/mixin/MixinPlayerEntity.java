@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+// 玩家通用逻辑：被打击退后 KeepSprint 在这补回速度，Aura 开着时跳过
 @Mixin(PlayerEntity.class)
 public class MixinPlayerEntity implements IMinecraft {
 
@@ -20,10 +21,10 @@ public class MixinPlayerEntity implements IMinecraft {
 
         Aura aura = instance.getModuleManager().getModule(Aura.class);
         if (aura.isEnabled()) {
-            // Grim Simulation：本地 attack() 后 setSprinting(false) 并同步状态，
-            // 强制保持 sprint 且不发 STOP 会导致 Grim 双通道 sprint 状态失配 → Simulation 爆。
-            // Aura 为纯包攻击（不触发本地 attack），此 hook 仅手动攻击路径触达：
-            // 统一不干预，让 vanilla 断 sprint 生效，下一 tick sendSprintingPacket 自动同步。
+
+
+
+
             return;
         }
 

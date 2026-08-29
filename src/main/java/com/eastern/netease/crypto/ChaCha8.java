@@ -1,17 +1,13 @@
 package com.eastern.netease.crypto;
 
-/**
- * ChaCha 流密码（Nirvana.Cipher ChaChaPacker 1:1 移植：8 轮、无 Poly1305）。
- * <p>
- * 用途：网易 Yggdrasil join server 消息加解密，nonce = "163 NetEase\n"（12 字节）。
- * BouncyCastle ChaCha7539Engine 等价实现。
- */
+
+// ChaCha8 流加密，网易 TCP 包用它的 keystream 逐字节异或；只认 32 字节 key + 12 字节 nonce
 public final class ChaCha8 {
 
     private static final int STATE_WORDS = 16;
 
     private final int[] keyWords = new int[8];
-    private final int[] counterAndNonce = new int[4]; // counter(1) + nonce(3)
+    private final int[] counterAndNonce = new int[4];
     private final byte[] keystream = new byte[64];
     private int position = 64;
 
@@ -29,7 +25,7 @@ public final class ChaCha8 {
         for (int i = 1; i < 4; i++) counterAndNonce[i] = nb.getInt();
     }
 
-    /** 与 ChaCha7539Engine 同名 API：连续处理数据（流式） */
+
     public byte[] processBytes(byte[] in) {
         byte[] out = new byte[in.length];
         for (int i = 0; i < in.length; i++) {
@@ -46,21 +42,21 @@ public final class ChaCha8 {
 
     private void generateBlock() {
         int[] state = new int[STATE_WORDS];
-        state[0] = 0x61707865; // "expa"
-        state[1] = 0x3320646e; // "nd 3"
-        state[2] = 0x79622d32; // "2-by"
-        state[3] = 0x6b206574; // "te k"
+        state[0] = 0x61707865;
+        state[1] = 0x3320646e;
+        state[2] = 0x79622d32;
+        state[3] = 0x6b206574;
         System.arraycopy(keyWords, 0, state, 4, 8);
         System.arraycopy(counterAndNonce, 0, state, 12, 4);
 
         int[] x = state.clone();
-        for (int i = 0; i < 8; i += 2) { // 8 轮 = 4 次双轮
-            // 列四分之一轮
+        for (int i = 0; i < 8; i += 2) {
+
             quarterRound(x, 0, 4, 8, 12);
             quarterRound(x, 1, 5, 9, 13);
             quarterRound(x, 2, 6, 10, 14);
             quarterRound(x, 3, 7, 11, 15);
-            // 对角四分之一轮
+
             quarterRound(x, 0, 5, 10, 15);
             quarterRound(x, 1, 6, 11, 12);
             quarterRound(x, 2, 7, 8, 13);

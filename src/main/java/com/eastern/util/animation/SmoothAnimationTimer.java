@@ -1,5 +1,6 @@
 package com.eastern.util.animation;
 
+// 平滑数值计时器：hover 进/出时数值自动渐变，不用手写动画
 public class SmoothAnimationTimer {
     public float target;
     public float speed = 0.4F;

@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+// 收包入口（切主线程前）：收到的包 PacketEvent 在这发，拦截就在这 cancel
 @Mixin(NetworkThreadUtils.class)
 public class MixinNetworkThreadUtils implements IMinecraft {
 

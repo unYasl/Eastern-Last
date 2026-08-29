@@ -16,19 +16,12 @@ import io.github.humbleui.types.RRect;
 import java.util.List;
 import java.util.stream.Collectors;
 
-/**
- * Nitro ui/clickgui/dropdown/component/PanelComponent.java 1:1（背景替换为灵动岛质感）。
- * <p>
- * - squircle r8 半透明深灰(0x80090909) 背景（透出全屏 blur 基底 = 灵动岛玻璃感）+ SOLID blur7 阴影
- * - 顶栏 28：分类图标 + ROBOTO_BOLD 22 分类名
- * - 模块行高 20，maxHeight 260，squircle r10 clip 内容，滚动条（右缘 3px）
- * - 顶栏左键拖动（dragged 后不再参与自动布局）
- */
+// Nitro GUI 里的分类面板：每个分类一列，负责模块按钮的布局、拖拽和滚动
 public class NitroPanel {
 
-    /** 灵动岛质感面板背景：Opal renderIslandBackground 深灰半透明 (9,9,9,128)，透出全屏 blur 基底 */
+
     private static final int ISLAND_BG = 0x80090909;
-    /** 面板投影（SOLID blur7，灵动岛光晕色） */
+
     private static final int SHADOW_COLOR = 0x66000000;
     private static final float TOP_BAR_HEIGHT = 28f;
     private final Category category;
@@ -37,7 +30,7 @@ public class NitroPanel {
     public static final float WIDTH = 145;
     private float height;
     private float x, y, dragX, dragY;
-    /** 该面板所在行的基准 y（换行布局 + 打开动画下落用） */
+
     private float baseY;
     private boolean dragged, dragging;
 
@@ -81,10 +74,7 @@ public class NitroPanel {
         return baseY;
     }
 
-    /**
-     * Nitro clickgui-icon.ttf 字形映射（实测指认，非 ordinal 顺序）：
-     * a=Combat b=Move c=Player d=Render；World/Exploit/HUD 走 Material icon 回退
-     */
+
     private static String nitroIconChar(Category category) {
         return switch (category) {
             case Combat -> "a";
@@ -95,9 +85,7 @@ public class NitroPanel {
         };
     }
 
-    /**
-     * Material icon 回退映射：World=PUBLIC(地球)、Exploit=BUG_REPORT(虫子)、HUD=DASHBOARD(仪表盘)
-     */
+
     private static String materialIcon(Category category) {
         return switch (category) {
             case World -> Icon.PUBLIC;
@@ -114,7 +102,7 @@ public class NitroPanel {
 
         scrollComponent.animate();
 
-        // 背景：灵动岛质感（半透明深灰 0x80090909 透出全屏 blur 基底）+ SOLID blur7 阴影
+
         try (Paint shadowPaint = new Paint()) {
             shadowPaint.setAntiAlias(true);
             shadowPaint.setColor(SHADOW_COLOR);
@@ -123,18 +111,18 @@ public class NitroPanel {
         }
         SkiaRenderer.drawSquircle(canvas, x, y, WIDTH, height, 8f, ISLAND_BG);
 
-        // title
+
         Font font22 = NitroGuiUtil.robotoBold(22);
         if (font22 != null) {
             String iconChar = nitroIconChar(category);
             if (iconChar != null) {
-                // Nitro clickgui-icon 字形（原版 drawString(x+6, y+8) cap-top 语义）
+
                 Font icon = NitroGuiUtil.clickguiIcon(32);
                 if (icon != null) {
                     NitroSettingComponent.drawString(canvas, iconChar, x + 6f, y + 8f, icon, -1);
                 }
             } else {
-                // World/Exploit/HUD：Eastern Material icon（原生 Panel 同款居中公式）
+
                 Font icon = SkiaFontManager.getIcon(15f);
                 if (icon != null) {
                     float cap = icon.getMetrics().getCapHeight();

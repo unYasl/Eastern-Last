@@ -49,7 +49,7 @@ public class ModuleButton implements IMinecraft {
 
         for (Value value : module.getValues()) {
             if (value instanceof MultiBoolValue mbv) {
-                // 多选布尔组（Nitro BooleanListValue 同构）：子项展开为独立 Bool 行
+
                 for (BoolValue b : mbv.getValues()) components.add(new BooleanComponent(b));
             } else if (value instanceof BoolValue bv) components.add(new BooleanComponent(bv));
             else if (value instanceof ModeValue mv) components.add(new ModeComponent(mv));

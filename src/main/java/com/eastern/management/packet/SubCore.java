@@ -86,6 +86,7 @@ public abstract class SubCore implements IMinecraft {
 
         if (shouldIgnore(packet)) return;
 
+        // 核心动作：active 时把包 cancel 掉再暂存，等 release 统一补发
         if (active) {
             event.setCancelled(true);
             packets.add(packet);

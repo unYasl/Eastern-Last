@@ -16,12 +16,8 @@ import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * 设置值命令（参考 LiquidBounce CommandValue）：
- * .set <module> <value> <newValue> —— 修改设置值
- * .set <module> <value> —— 查看当前值
- * 支持 Bool / Number / Mode / String / Color("r,g,b")。
- */
+
+// .set：命令行里改模块设置值，支持 bool/数字/模式/颜色/字符串
 public final class ValueCommand extends Command {
 
     public ValueCommand() {
@@ -47,13 +43,13 @@ public final class ValueCommand extends Command {
             return;
         }
 
-        // 查看当前值
+
         if (arguments.length == 3) {
             Util.log(String.format("%s.%s = %s", module.getName(), value.getName(), formatValue(value)));
             return;
         }
 
-        // 修改值
+
         final String input = joinFrom(arguments, 3);
         try {
             if (value instanceof BoolValue boolValue) {

@@ -1,16 +1,10 @@
 package com.eastern.netease.crypto;
 
-/**
- * SKIP32 分组密码（Nirvana.Cipher Skip32Cipher 1:1 移植）。
- * 用途：authId = Encrypt(userId, key="SaintSteve")（UserProfile.GetAuthId）。
- */
+
+// SKIP32 分组加密（10 字节密钥），网易用它把 userId 算成 authId，角色 UUID 也靠它生成
 public final class Skip32Cipher {
 
-    /**
-     * F 表（Nirvana.Cipher Skip32Cipher / Nirvana\Skip32Cipher 逐字节一致，两处 C# 源码同表）。
-     * ⚠️ 网易客户端使用的是这张表，不是公开流传的"标准"SKIP32 表——
-     * 两者从第 44 项开始分叉，用错表会导致 authId/角色 UUID 全部算错、Yggdrasil 认证必失败。
-     */
+
     private static final int[] F_TABLE = {
             0xa3, 0xd7, 0x09, 0x83, 0xf8, 0x48, 0xf6, 0xf4, 0xb3, 0x21, 0x15, 0x78, 0x99, 0xb1, 0xaf, 0xf9,
             0xe7, 0x2d, 0x4d, 0x8a, 0xce, 0x4c, 0xca, 0x2e, 0x52, 0x95, 0xd9, 0x1e, 0x4e, 0x38, 0x44, 0x28,
@@ -84,21 +78,17 @@ public final class Skip32Cipher {
         return (t3 << 8) + t4;
     }
 
-    /** authId（UserProfile.GetAuthId：Encrypt(userId, "SaintSteve")） */
+
     public static int computeAuthId(int userId) {
         return new Skip32Cipher("SaintSteve".getBytes(java.nio.charset.StandardCharsets.US_ASCII)).encrypt(userId);
     }
 
-    /**
-     * 网易角色 UUID（Nirvana Skip32Cipher.GenerateRoleUuid 1:1）：
-     * MD5(roleName) 的 16 字节，[12..16] 替换为 Skip32(userId) 小端 4 字节，
-     * [6] 与 [8] 设置 UUID v4 版本/变体位，输出 32 位小写 hex。
-     */
+
     public static String generateRoleUuid(String roleName, int userId) {
         try {
             byte[] md5 = java.security.MessageDigest.getInstance("MD5")
                     .digest(roleName.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            int encrypted = computeAuthId(userId); // Encrypt(userId)（同一把 "SaintSteve" key）
+            int encrypted = computeAuthId(userId);
             byte[] enc = new byte[]{
                     (byte) (encrypted & 0xFF),
                     (byte) ((encrypted >>> 8) & 0xFF),

@@ -15,6 +15,7 @@ import net.minecraft.util.Formatting;
 
 import java.util.Objects;
 
+//Remix遗留产物
 public class Teams extends Module {
     public final ModeValue mode = new ModeValue("Mode", "Color", "Color", "Armor", "Scoreboard");
 

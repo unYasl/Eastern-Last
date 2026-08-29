@@ -12,12 +12,8 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-/**
- * Windows SMTC (System Media Transport Controls) 采集器。
- * 通过 PowerShell 调用 Windows Runtime 的 GlobalSystemMediaTransportControlsSessionManager
- * 获取当前系统媒体会话的标题、艺术家、专辑等信息。
- * 仅支持 Windows 10/11。
- */
+
+// Windows SMTC 同步：定时抓取媒体信息，任务栏显示当前播放什么
 public class SMTCManager {
 
     public static final SMTCManager INSTANCE = new SMTCManager();

@@ -1,6 +1,7 @@
 package com.eastern.util.misc;
 
-///BY YASL
+
+// 贝塞尔曲线驱动的数值平滑动画，UI 数字过渡用它不跳变
 public class BezierUtil {
     private final TimerUtil timer;
     private final float speed;

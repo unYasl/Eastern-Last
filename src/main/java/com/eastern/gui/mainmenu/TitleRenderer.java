@@ -276,7 +276,7 @@ public class TitleRenderer {
 
         float dx, dy;
         if (videoBackgroundActive) {
-            // skip parallax during video to avoid jitter
+
             dx = 0f;
             dy = 0f;
         } else {

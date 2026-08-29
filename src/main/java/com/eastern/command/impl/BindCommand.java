@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+// .bind：给模块绑按键，绑 0 就是解绑
 public final class BindCommand extends Command {
 
     public BindCommand() {
@@ -18,7 +19,7 @@ public final class BindCommand extends Command {
 
     @Override
     public void execute(final String[] arguments) {
-        // .bind list：列出所有绑定（参考 LiquidBounce CommandBinds）
+
         if (arguments.length >= 2 && arguments[1].equalsIgnoreCase("list")) {
             final List<Module> bound = new ArrayList<>();
             for (Module module : Eastern.instance.getModuleManager().getModuleMap().values()) {
@@ -53,6 +54,8 @@ public final class BindCommand extends Command {
                 int keyCode = KeyUtil.getKeyCode(keyName);
                 module.setKey(keyCode);
                 Util.log(keyCode == 0 ? String.format("Removed bind for %s.", module.getName()) : String.format("Bound %s to %s.", module.getName(), KeyUtil.getKeyName(keyCode)));
+
+                Eastern.instance.getConfigManager().saveAll();
                 found = true;
                 break;
             }

@@ -11,6 +11,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.particle.ParticleTypes;
 
+// 没啥卵用
 public final class MoreParticles extends Module {
     private final ModeValue type = new ModeValue("Type", "Crit", "Crit", "Sharpness", "Heart", "Flame", "Smoke");
     private final NumberValue amount = new NumberValue("Amount", 15, 1, 50, 1);

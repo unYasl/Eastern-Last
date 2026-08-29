@@ -10,6 +10,7 @@ import net.minecraft.util.math.Vec3d;
 import java.util.ArrayList;
 import java.util.List;
 
+// 旋转状态单例：记住服务端当前/上一帧角度，发包和预测都从这里取
 public class RotationUtils {
     public static Rotation rotation;
     public static Rotation lastRotation;
@@ -42,6 +43,7 @@ public class RotationUtils {
             }
         }
 
+        // 套灵敏度补丁，不然服务端收到的角度会偏，转身越转越歪
         float[] patched = RotationUtil.applySensitivityPatch(new float[]{closest.yaw, closest.pitch});
         closest.yaw = patched[0];
         closest.pitch = patched[1];

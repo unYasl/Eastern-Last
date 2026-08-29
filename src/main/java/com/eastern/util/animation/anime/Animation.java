@@ -1,5 +1,6 @@
 package com.eastern.util.animation.anime;
 
+// 轻量数值动画：定好缓动函数和目标值，每帧取 getValue() 就能用
 public class Animation {
     private final Easing defaultEasing;
     private final long duration;

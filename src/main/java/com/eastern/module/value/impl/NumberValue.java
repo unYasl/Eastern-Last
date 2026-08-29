@@ -7,6 +7,7 @@ import net.minecraft.util.math.MathHelper;
 import java.util.function.Supplier;
 
 @Getter
+// 数值滑块，存取都钳在 min~max，外面怎么乱设都不会越界
 public final class NumberValue extends Value {
     private final float min;
     private final float max;

@@ -10,6 +10,7 @@ import com.eastern.module.value.impl.NumberValue;
 import net.minecraft.network.packet.s2c.play.GameStateChangeS2CPacket;
 import net.minecraft.network.packet.s2c.play.WorldTimeUpdateS2CPacket;
 
+// 改时间/天气：拦服务端的时间天气包 + 本地覆写，关掉时还原旧值
 public class WorldTweaks extends Module {
     public final NumberValue ctimeVal = new NumberValue("Time", 21000, 0, 23000, 1000);
     public final ModeValue weather = new ModeValue("Weather", "Normal", "Normal", "Clear", "Rain", "Snow");

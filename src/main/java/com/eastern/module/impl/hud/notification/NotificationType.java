@@ -5,15 +5,7 @@ import lombok.Getter;
 
 import java.awt.Color;
 
-/**
- * 通知级别：
- * - icon：OneConfig 真实 SVG 图标（OneConfig 样式用，单色 WHITE_80 tint）
- * - tangxColor/tangxIcon：TangX 样式（来自 Eastern 项目，NavenAlpha 颜色 + TangX icont.ttf 字形）
- *   颜色照搬 NavenAlpha：SUCCESS 绿 / INFO 深紫 / WARNING 暗红粉 / ERROR 红
- *   图标字符来自 TangX icont.ttf：SUCCESS "A" / ERROR "B" / INFO "C" / WARNING "D"
- * - nitroColor：Nitro NotificationWidget.Type 颜色 1:1（INFO 蓝/SUCCESS 绿/WARNING 黄/ERROR 红）
- * - displayName：Nitro 样式标题兜底（GenericNotification "Warning"+消息 同款语义）
- */
+
 @Getter
 public enum NotificationType {
     SUCCESS(OneConfigIcon.CHECK_CIRCLE, new Color(23, 150, 38, 255), "A", new Color(34, 197, 94), "Success"),

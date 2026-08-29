@@ -23,6 +23,7 @@ public abstract class MixinInGameHud implements IMinecraft {
     @Unique
     private final TimerUtil timer = new TimerUtil();
 
+    // 先画到缓存的 GuiRenderState 里按 HudFps 节流，再整帧合回屏幕，别每帧全量重画
     @Inject(method = "render", at = @At(value = "HEAD"))
     private void render(DrawContext context, RenderTickCounter tickCounter, CallbackInfo ci) {
         if (mc.player == null || mc.world == null) return;
@@ -37,10 +38,7 @@ public abstract class MixinInGameHud implements IMinecraft {
         cachedHudState.forEachSimpleElement(context.state::addSimpleElement, GuiRenderState.LayerFilter.ALL);
     }
 
-    /**
-     * Nitro Scoreboard widget：取消原生侧边栏渲染（ScoreboardRenderEvent.cancel 等价），
-     * 把 objective 转交给 ScoreboardModule（Nitro onRenderScoreboard setObjective 语义）
-     */
+
     @Inject(method = "renderScoreboardSidebar(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/scoreboard/ScoreboardObjective;)V",
             at = @At("HEAD"), cancellable = true)
     private void onRenderScoreboardSidebar(DrawContext context,

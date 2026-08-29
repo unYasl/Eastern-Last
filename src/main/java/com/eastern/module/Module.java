@@ -13,6 +13,8 @@ import java.util.List;
 
 @Getter
 @Setter
+
+///module 基类
 public abstract class Module implements IMinecraft {
     private final EasingAnimation animation = new EasingAnimation(Easing.EASE_OUT_QUART, 300);
     private final List<Value> values = new ArrayList<>();
@@ -36,6 +38,7 @@ public abstract class Module implements IMinecraft {
         if (this.enabled != enabled) {
             this.enabled = enabled;
             if (enabled) {
+                // 模块开关 = 挂/摘事件监听，逻辑全在事件回调里跑
                 instance.getEventManager().register(this);
                 onEnable();
             } else {

@@ -16,16 +16,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * Music 页面（OneConfig v1 视觉语言）—— 网易云音乐搜索播放。
- * <p>
- * 左栏 Now Playing：封面 320 / 标题 / 艺人 / 进度条(可拖 seek) / prev-play-next / shuffle-loop / 音量。
- * 右栏：搜索框（回车搜索）+ 结果列表（封面行 44px，当前曲目主题色高亮）。
- * 页面自持 hit 区与输入状态，GUI 层只做事件转发（render/click/drag/scroll/key/char）。
- */
+
 public final class MusicPlayerPage {
 
-    /* ===== 布局常量（OneConfig 设计坐标系：内容区 x 224..1280，HEADER_H 72） ===== */
+
     private static final float LEFT_X = 240f, LEFT_W = 320f;
     private static final float RIGHT_X = 600f, RIGHT_W = 664f;
     private static final float TOP_Y = 104f;
@@ -33,7 +27,7 @@ public final class MusicPlayerPage {
     private static final float ROW_H = 44f;
     private static final float SEARCH_H = 40f;
 
-    /* ===== 颜色（OneConfig v1 palette，与 GUI 同源） ===== */
+
     private static final int GRAY_900 = 0xFF1A1B1E;
     private static final int GRAY_850 = 0xFF202127;
     private static final int GRAY_700 = 0xFF2B2D31;
@@ -44,14 +38,14 @@ public final class MusicPlayerPage {
     private static final int WHITE_50 = 0x80FFFFFF;
     private static final int WHITE_40 = 0x66FFFFFF;
 
-    /* ===== 页面状态（static：切页/重开 GUI 不丢） ===== */
+
     private static boolean searchFocus;
-    private static float listScroll;          // ≤ 0
+    private static float listScroll;
     private static float listScrollTarget;
     private static boolean draggingSeek;
     private static boolean draggingVolume;
 
-    /* ===== hit 区 ===== */
+
     private sealed interface Hit {
         record SearchBox() implements Hit {}
         record SongRow(int index) implements Hit {}
@@ -75,18 +69,18 @@ public final class MusicPlayerPage {
     }
 
     private static final List<Zone> ZONES = new ArrayList<>();
-    private static float seekX, seekW, volX, volW;   // drag 用（渲染时记录）
+    private static float seekX, seekW, volX, volW;
 
     private MusicPlayerPage() {}
 
-    // ==================== 渲染 ====================
+
 
     public static void render(Canvas canvas, double dmx, double dmy, int primary600, int primary700) {
-        MusicController.ensureLoaded();   // 首次打开自动加载默认歌单
+        MusicController.ensureLoaded();
 
         ZONES.clear();
 
-        // 列表滚动平滑（帧率无关指数衰减）
+
         listScroll += (listScrollTarget - listScroll) * 0.35f;
         if (Math.abs(listScrollTarget - listScroll) < 0.5f) listScroll = listScrollTarget;
 
@@ -94,13 +88,13 @@ public final class MusicPlayerPage {
         drawSearchAndList(canvas, dmx, dmy, primary600);
     }
 
-    /** 左栏：封面 + 信息 + 进度 + 控制 + 音量 */
+
     private static void drawNowPlaying(Canvas canvas, double dmx, double dmy,
                                        int primary600, int primary700) {
         MusicLibrary.Song song = MusicController.session.current();
         MusicPlayerEngine e = MusicPlayerEngine.INSTANCE;
 
-        // 封面区：二维码登录视图时显示登录卡，否则正常显示封面
+
         MusicController.LoginState ls = MusicController.loginState;
         boolean loginView = ls == MusicController.LoginState.LOADING
                 || ls == MusicController.LoginState.WAIT_SCAN
@@ -125,7 +119,7 @@ public final class MusicPlayerPage {
             }
         }
 
-        // 鸿蒙字体（支持中文曲名/艺人混排）
+
         Font tf = SkiaFontManager.getMedium(18f);
         Font af = SkiaFontManager.getRegular(13f);
         float infoY = TOP_Y + COVER + 34f;
@@ -138,7 +132,7 @@ public final class MusicPlayerPage {
             SkiaRenderer.drawString(canvas, ellipsize(artist, af, LEFT_W), LEFT_X, infoY + 22f, af, WHITE_60);
         }
 
-        // 进度条：时间 + 4px 条（点击/拖动 seek）
+
         long dur = e.getDurationMs() > 0 ? e.getDurationMs() : (song != null ? song.durationMs() : 0);
         long pos = Math.min(e.getPositionMs(), dur > 0 ? dur : e.getPositionMs());
         Font cf = SkiaFontManager.getRegular(10f);
@@ -164,7 +158,7 @@ public final class MusicPlayerPage {
             SkiaRenderer.drawRRect(canvas, seekX, barY - 1f, seekW, 6f, 3f, withA(primary600, 0.2f));
         }
 
-        // 控制排：prev 36 / play 48 primary 圆 / next 36；shuffle/loop 24 右侧
+
         float cy = barY + 48f;
         float prevX = LEFT_X + 8f;
         float playX = LEFT_X + 82f;
@@ -177,7 +171,7 @@ public final class MusicPlayerPage {
         boolean playHover = dmx >= playX && dmx <= playX + 48f && dmy >= cy - 24f && dmy <= cy + 24f;
         SkiaRenderer.drawCircle(canvas, playX + 24f, cy, 24f, playHover ? primary700 : primary600);
         String playIcon = playing ? OneConfigIcon.PAUSE : OneConfigIcon.PLAY;
-        // play 三角视觉居中偏移 +1.5，pause 双线居中
+
         OneConfigIcon.draw(canvas, playIcon, playX + 24f - 9f + (playing ? 0f : 1.5f), cy - 9f, 18f, 18f, WHITE);
         ZONES.add(new Zone(new Hit.PlayPause(), playX, cy - 24f, 48f, 48f));
 
@@ -193,7 +187,7 @@ public final class MusicPlayerPage {
         ZONES.add(new Zone(new Hit.Shuffle(), LEFT_X + LEFT_W - 64f, cy - 12f, 28f, 24f));
         ZONES.add(new Zone(new Hit.Loop(), LEFT_X + LEFT_W - 32f, cy - 12f, 28f, 24f));
 
-        // 音量：icon + 200px 条
+
         float vy = cy + 56f;
         volX = LEFT_X + 28f;
         volW = 192f;
@@ -204,13 +198,13 @@ public final class MusicPlayerPage {
         SkiaRenderer.drawCircle(canvas, volX + volW * vr, vy, 5f, WHITE);
         ZONES.add(new Zone(new Hit.VolumeBar(volX, volW), volX - 6f, vy - 12f, volW + 12f, 24f));
 
-        // 引擎错误提示
+
         if (e.getState() == MusicPlayerEngine.State.ERROR && e.getError() != null && cf != null) {
             SkiaRenderer.drawString(canvas, ellipsize("Error: " + e.getError(), cf, LEFT_W),
                     LEFT_X, vy + 24f, cf, 0xFFCC4444);
         }
 
-        // 登录行：已登录 → 头像+昵称+Logout；未登录 → Sign in 入口（二维码扫码，可听 VIP）
+
         if (MusicController.loginState == MusicController.LoginState.LOGGED_IN) {
             float uy = vy + 46f;
             SkiaRenderer.drawRRect(canvas, LEFT_X, uy, 20f, 20f, 10f, GRAY_500);
@@ -252,11 +246,11 @@ public final class MusicPlayerPage {
         }
     }
 
-    /** 二维码登录卡（占封面区 320x320）：标题 + 二维码 + 状态 + 右上关闭 */
+
     private static void drawLoginCard(Canvas canvas, MusicController.LoginState ls) {
         SkiaRenderer.drawRRect(canvas, LEFT_X, TOP_Y, COVER, COVER, 12f, GRAY_700);
 
-        // 标题（居中）
+
         Font hf = SkiaFontManager.getMedium(15f);
         if (hf != null) {
             String title = "Scan to sign in";
@@ -264,12 +258,12 @@ public final class MusicPlayerPage {
             SkiaRenderer.drawString(canvas, title, LEFT_X + (COVER - tw) / 2f, TOP_Y + 36f, hf, WHITE);
         }
 
-        // 关闭按钮（右上）
+
         OneConfigIcon.draw(canvas, OneConfigIcon.X_CLOSE, LEFT_X + COVER - 30f, TOP_Y + 12f,
                 16f, 16f, WHITE_50);
         ZONES.add(new Zone(new Hit.QrClose(), LEFT_X + COVER - 34f, TOP_Y + 8f, 24f, 24f));
 
-        // 二维码：白底 184 + 码 176
+
         float qs = 176f;
         float qx = LEFT_X + (COVER - qs) / 2f;
         float qy = TOP_Y + 64f;
@@ -286,7 +280,7 @@ public final class MusicPlayerPage {
                     24f, 24f, WHITE_40);
         }
 
-        // 状态行（居中）
+
         Font sf = SkiaFontManager.getRegular(12f);
         if (sf != null) {
             String status = switch (ls) {
@@ -301,15 +295,15 @@ public final class MusicPlayerPage {
             SkiaRenderer.drawString(canvas, status, LEFT_X + (COVER - sw) / 2f, TOP_Y + 280f, sf, color);
         }
 
-        // 过期时点击二维码区刷新
+
         if (ls == MusicController.LoginState.EXPIRED) {
             ZONES.add(new Zone(new Hit.QrRefresh(), qx, qy, qs, qs));
         }
     }
 
-    /** 右栏：搜索框 + 结果列表 */
+
     private static void drawSearchAndList(Canvas canvas, double dmx, double dmy, int primary600) {
-        // 搜索框（与 GUI 搜索框同款：GRAY_850 r12 + 边 + search 图标 + 回车提示）
+
         float sy = TOP_Y;
         SkiaRenderer.drawRRect(canvas, RIGHT_X + 1f, sy + 1f, RIGHT_W - 2f, SEARCH_H - 2f, 12f, GRAY_850);
         strokeRRect(canvas, RIGHT_X, sy, RIGHT_W - 0.5f, SEARCH_H - 0.5f, 12f,
@@ -330,16 +324,16 @@ public final class MusicPlayerPage {
         }
         ZONES.add(new Zone(new Hit.SearchBox(), RIGHT_X, sy, RIGHT_W, SEARCH_H));
 
-        // 列表区
+
         float listY = sy + SEARCH_H + 16f;
         List<MusicLibrary.Song> results = MusicController.session.results;
 
-        // 鸿蒙字体（支持中文曲名/艺人混排）
+
         Font tf = SkiaFontManager.getMedium(13f);
         Font af = SkiaFontManager.getRegular(11f);
         Font df = SkiaFontManager.getRegular(10f);
 
-        // 状态行
+
         if (MusicController.session.state == MusicLibrary.LoadState.LOADING) {
             if (tf != null) SkiaRenderer.drawString(canvas, "Loading...", RIGHT_X, listY + 4f, tf, WHITE_50);
         } else if (MusicController.session.state == MusicLibrary.LoadState.ERROR) {
@@ -351,7 +345,7 @@ public final class MusicPlayerPage {
                     RIGHT_X, listY + 4f, tf, WHITE_50);
         }
 
-        // 行列表（clip + 滚动）
+
         float rowsY = listY + 20f;
         float contentH = results.size() * ROW_H;
         listScrollTarget = Math.max(Math.min(0f, listScrollTarget), Math.min(0f, LIST_VIEW_H - contentH));
@@ -373,7 +367,7 @@ public final class MusicPlayerPage {
                 SkiaRenderer.drawRRect(canvas, RIGHT_X - 8f, ry, RIGHT_W + 8f, ROW_H - 4f, 8f, GRAY_850);
             }
 
-            // 小封面 32 r4
+
             float iy = ry + 2f;
             SkiaRenderer.drawRRect(canvas, RIGHT_X, iy, 32f, 32f, 4f, GRAY_500);
             Image c = MusicLibrary.cover(s.coverUrl());
@@ -404,7 +398,7 @@ public final class MusicPlayerPage {
         }
         canvas.restore();
 
-        // 滚动条
+
         if (contentH > LIST_VIEW_H) {
             float barH = LIST_VIEW_H * (LIST_VIEW_H / contentH);
             float barY = rowsY + (-listScroll) / contentH * LIST_VIEW_H;
@@ -412,13 +406,13 @@ public final class MusicPlayerPage {
         }
     }
 
-    /** 内容区底（HEADER_H 72 + CONTENT_H 728 = 800，留 16 边距） */
+
     private static final float CONTENT_BOTTOM = 784f;
     private static final float LIST_VIEW_H = CONTENT_BOTTOM - (TOP_Y + SEARCH_H + 16f + 20f);
 
-    // ==================== 输入转发（GUI 调用） ====================
 
-    /** @return true = 事件被 Music 页消费 */
+
+
     public static boolean mouseClicked(double dmx, double dmy, int button) {
         if (button != 0) return false;
         for (int i = ZONES.size() - 1; i >= 0; i--) {
@@ -429,7 +423,7 @@ public final class MusicPlayerPage {
                 searchFocus = true;
                 return true;
             }
-            searchFocus = false;   // 点击其他区域 blur
+            searchFocus = false;
 
             switch (z.hit()) {
                 case Hit.SongRow sr -> MusicController.playIndex(sr.index());
@@ -447,7 +441,7 @@ public final class MusicPlayerPage {
                     applyVolume(dmx, vb.x(), vb.w());
                 }
                 case Hit.LoginEntry ignored -> MusicController.openLogin();
-                case Hit.QrRefresh ignored -> MusicController.openLogin();   // 过期刷新（重走生成流程）
+                case Hit.QrRefresh ignored -> MusicController.openLogin();
                 case Hit.QrClose ignored -> MusicController.closeLogin();
                 case Hit.Logout ignored -> MusicController.logout();
                 default -> {}
@@ -458,7 +452,7 @@ public final class MusicPlayerPage {
         return false;
     }
 
-    /** @return true = 拖拽被消费（进度/音量） */
+
     public static boolean mouseDragged(double dmx, double dmy) {
         if (draggingSeek) {
             applySeek(dmx, seekX, seekW);
@@ -476,7 +470,7 @@ public final class MusicPlayerPage {
         draggingVolume = false;
     }
 
-    /** @return true = 滚动被消费（列表区） */
+
     public static boolean mouseScrolled(double dmx, double dmy, double verticalAmount) {
         List<MusicLibrary.Song> results = MusicController.session.results;
         float contentH = results.size() * ROW_H;
@@ -484,12 +478,12 @@ public final class MusicPlayerPage {
         if (dmx < RIGHT_X - 16f || dmx > RIGHT_X + RIGHT_W + 16f) return false;
 
         float delta = (float) verticalAmount * ROW_H;
-        float max = LIST_VIEW_H - contentH;   // 负值
+        float max = LIST_VIEW_H - contentH;
         listScrollTarget = Math.max(max, Math.min(0f, listScrollTarget + delta));
         return true;
     }
 
-    /** @return true = 按键被消费（搜索框 focus 时） */
+
     public static boolean keyPressed(int key) {
         if (!searchFocus) return false;
 
@@ -508,17 +502,17 @@ public final class MusicPlayerPage {
             if (!q.isEmpty()) MusicController.session.keywords = q.substring(0, q.length() - 1);
             return true;
         }
-        return true;   // focus 时吞掉其他键（防 GUI 快捷键）
+        return true;
     }
 
-    /** @return true = 字符被消费 */
+
     public static boolean charTyped(int codepoint) {
         if (!searchFocus) return false;
         MusicController.session.keywords += Character.toString(codepoint);
         return true;
     }
 
-    // ==================== 内部 ====================
+
 
     private static void applySeek(double dmx, float x, float w) {
         MusicLibrary.Song song = MusicController.session.current();

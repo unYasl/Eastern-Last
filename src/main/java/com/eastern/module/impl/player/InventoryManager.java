@@ -15,6 +15,7 @@ import net.minecraft.item.Items;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.screen.slot.Slot;
 
+///Remix遗留产物，无法绕过
 public class InventoryManager extends Module {
     private final BoolValue inventoryOnly = new BoolValue("Inventory Only", false);
     private final NumberValue delay = new NumberValue("Delay", 50, 0, 1000, 10);

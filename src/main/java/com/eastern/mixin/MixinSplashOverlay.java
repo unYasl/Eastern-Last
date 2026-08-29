@@ -18,6 +18,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+// 原版 Mojang 启动页：Logo 抠掉，改成显示 "Starting Eastern"
 @Mixin(SplashOverlay.class)
 public abstract class MixinSplashOverlay implements IMinecraft {
 
@@ -27,23 +28,17 @@ public abstract class MixinSplashOverlay implements IMinecraft {
     @Shadow
     private float progress;
 
-    /**
-     * Redirect all drawTexture calls that use the MOJANG_LOGO pipeline,
-     * making them no-op so the Mojang logo doesn't render.
-     */
+
     @Redirect(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/DrawContext;drawTexture(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/util/Identifier;IIFFIIIIIII)V"))
     private void redirectLogo(DrawContext context, RenderPipeline pipeline, Identifier texture, int x, int y, float u, float v, int width, int height, int textureWidth, int textureHeight, int uWidth, int vHeight, int color) {
-        // Only suppress the MOJANG_LOGO draws; let other potential drawTexture calls pass through
+
         if (pipeline == RenderPipelines.MOJANG_LOGO) {
-            return; // Don't draw the Mojang logo
+            return;
         }
         context.drawTexture(pipeline, texture, x, y, u, v, width, height, textureWidth, textureHeight, uWidth, vHeight, color);
     }
 
-    /**
-     * After all rendering in SplashOverlay.render is done,
-     * draw the "Starting Eastern" text in the center of the screen.
-     */
+
     @Inject(method = "render", at = @At("RETURN"))
     private void onRenderEnd(DrawContext context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         int width = context.getScaledWindowWidth();
@@ -55,7 +50,7 @@ public abstract class MixinSplashOverlay implements IMinecraft {
         int textX = (width - textWidth) / 2;
         int textY = (int) (height * 0.45);
 
-        // Draw text with a shadow effect for visibility
+
         context.drawText(client.textRenderer, text, textX, textY, 0xFFFFFFFF, true);
     }
 }

@@ -18,8 +18,9 @@ import java.util.Optional;
 import java.util.function.Predicate;
 
 
-//逻辑和原理来自SSNG,感谢
 
+
+// 射线检测的模拟版，验证某个旋转角能不能真正打中方块/指定面
 public final class RayTraceSIM {
     private static final double EPSILON = 1.0E-7D;
     public static Vec3d eyePos = null;
@@ -71,10 +72,7 @@ public final class RayTraceSIM {
         return getFacedBlock(yaw, pitch, RayTraceSIM::isIgnoredBlock);
     }
 
-    /**
-     * DDA 步进扫描 RayTrace
-     * 高版本原版自带的 raytrace 返回有问题，SSNG 用此方法替代
-     */
+
     public static BlockHitResult getFacedBlock(float yaw, float pitch, Predicate<BlockState> ignorePredicate) {
         final MinecraftClient client = MinecraftClient.getInstance();
         final double reachDistance = client.player.getBlockInteractionRange();

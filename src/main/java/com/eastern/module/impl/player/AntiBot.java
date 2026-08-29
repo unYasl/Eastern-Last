@@ -8,6 +8,7 @@ import com.eastern.module.value.impl.BoolValue;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 
+// 假人判定：等完善
 public class AntiBot extends Module {
     private final BoolValue entityID = new BoolValue("EntityID",  false);
     private final BoolValue sleep = new BoolValue("Sleep", false);

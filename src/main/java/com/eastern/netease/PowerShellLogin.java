@@ -12,23 +12,11 @@ import java.nio.file.StandardCopyOption;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
-/**
- * 4399 ptlogin 的 PowerShell 桥接（内置 NEL 过 202 风控的关键）。
- * <p>
- * 实测结论（2026-08 诊断）：4399 ptlogin 的 202「请稍后再试」风控按 HTTP 客户端指纹拦截——
- * Java JSSE、curl(Schannel) 直发 login.do 均被拦，唯 .NET HttpWebRequest（Windows PowerShell
- * Invoke-WebRequest）稳定通过。因此登录请求委托 powershell.exe（Windows 自带，零依赖）执行。
- * <p>
- * 脚本 assets/eastern/netease/login4399.ps1（首次运行释放到运行目录）：
- * - init：GET loginFrame.do（拿 USESSIONID/phlogact cookie）→ 拉验证码图 → 输出 OK|<cid>
- * - login：POST login.do（明文 popup 表单）→ checkKid → sdk/info → 输出 OK|<uid>|<token>|<username>
- * <p>
- * 关键参数（实测校准）：sdk/info 的 rand_time 必须用 checkKid 返回 URL 里的数字值，
- * 用 "$randTime" 字面量会 10003（Fantnel 源码与线上行为不一致处）。
- */
+
+// 用 PowerShell 跑内置 login4399.ps1 做 4399 SDK 登录（取验证码/换 token），输出按 GBK 读
 public final class PowerShellLogin {
 
-    /** PS 5.1 控制台输出编码（中文 Windows 默认 GBK）。 */
+
     private static final Charset PS_CHARSET = Charset.forName("GBK");
 
     private static volatile boolean extracted = false;
@@ -36,7 +24,7 @@ public final class PowerShellLogin {
     private PowerShellLogin() {
     }
 
-    /** 状态目录（cookie/cid/验证码图都放这）。 */
+
     private static File stateDir() {
         File dir = new File(MinecraftClient.getInstance().runDirectory,
                 Eastern.name + "/netease/ps-state");
@@ -44,7 +32,7 @@ public final class PowerShellLogin {
         return dir;
     }
 
-    /** 脚本文件路径（首次调用从 resources 释放）。 */
+
     private static synchronized File scriptFile() throws Exception {
         File out = new File(MinecraftClient.getInstance().runDirectory,
                 Eastern.name + "/netease/login4399.ps1");
@@ -62,7 +50,7 @@ public final class PowerShellLogin {
         return out;
     }
 
-    /** 验证码（cid 与图片字节成对）。 */
+
     public static class Captcha {
         public final String id;
         public final byte[] image;
@@ -73,7 +61,7 @@ public final class PowerShellLogin {
         }
     }
 
-    /** 登录结果（4399 侧凭证，供 SAuth/X19 换真实网易 token）。 */
+
     public static class Credential {
         public final String uid;
         public final String token;
@@ -88,10 +76,7 @@ public final class PowerShellLogin {
         }
     }
 
-    /**
-     * init：拉验证码（PS 内完成 loginFrame cookie + 验证码图下载）。
-     * 验证码图在 stateDir/captcha.png，返回 Captcha。
-     */
+
     public static CompletableFuture<Captcha> fetchCaptcha() {
         return CompletableFuture.supplyAsync(() -> {
             try {
@@ -110,10 +95,7 @@ public final class PowerShellLogin {
         }, com.eastern.netease.NeteaseSession.loginExecutor());
     }
 
-    /**
-     * login：提交账号密码验证码（PS 内完成 login.do → checkKid → sdk/info）。
-     * 返回 4399 uid/token/username。
-     */
+
     public static CompletableFuture<Credential> login(String user, String pass, String captcha) {
         return CompletableFuture.supplyAsync(() -> {
             try {
@@ -130,7 +112,7 @@ public final class PowerShellLogin {
         }, com.eastern.netease.NeteaseSession.loginExecutor());
     }
 
-    /** 执行 PS 脚本并取 stdout 首行（OK|.../ERR|...）。 */
+
     private static String exec(String mode, String user, String pass, String captcha,
                                int timeoutSec) throws Exception {
         File script = scriptFile();

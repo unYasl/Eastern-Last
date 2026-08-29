@@ -7,9 +7,8 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 
-/**
- * 爱来自nitro，抄袭nitro的
- */
+
+// 解析内置 hello.json 的 Lottie 动画，开屏 LOGO 描边/滑出全靠它
 public final class LottieSplashAnimation {
 
     private final Path rawPath;
@@ -193,7 +192,7 @@ public final class LottieSplashAnimation {
             paint.setStrokeCap(PaintStrokeCap.ROUND);
             paint.setStrokeJoin(PaintStrokeJoin.ROUND);
 
-            // rainbow: white → purple → blue → cyan → green → yellow → pink → white
+
             int[][] rainbow = {
                     {255, 255, 255}, {210, 190, 255}, {150, 150, 255},
                     {100, 180, 255}, {80, 220, 240},  {80, 255, 200},

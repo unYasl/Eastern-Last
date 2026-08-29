@@ -3,9 +3,7 @@ package com.eastern.netease.proxy;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
-/**
- * 网易服务器代理配置（Nirvana InterceptorConfig 1:1 移植）。
- */
+
 public class InterceptorConfig {
 
     private boolean rental;
@@ -18,8 +16,8 @@ public class InterceptorConfig {
     private String serverVersion;
     private String modInfo;
     private String gameId;
-    private String roleUuid; // 网易角色 UUID（Skip32Cipher.generateRoleUuid，LoginStart 替换用）
-    private Consumer<String> onJoinServer; // certification 回调（Yggdrasil 认证）
+    private String roleUuid;
+    private Consumer<String> onJoinServer;
 
     public boolean isRental() { return rental; }
     public void setRental(boolean rental) { this.rental = rental; }

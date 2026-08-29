@@ -8,6 +8,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.EmptyBlockView;
 
+// 方块工具：找背包里的方块槽位、判断哪些方块能正常摆放
 @UtilityClass
 public class BlockUtil implements IMinecraft {
 

@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+// 反射事件分发核心：register 扫出所有 @EventTarget 方法，call 时按优先级逐个调用
 public class EventManager {
     private final Map<Method, Class<?>> registeredMethodMap;
     private final Map<Method, Object> methodObjectMap;

@@ -17,12 +17,8 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
-/**
- * 商店 API 客户端（Java HttpClient 异步，主线程不阻塞）。
- * <p>
- * 服务器地址持久化在 Eastern/store/settings.json，
- * 默认 http://127.0.0.1:33555（store-server/server.js）。
- */
+
+// 商店 HTTP 客户端：拉 bundle 列表、下载 .ebp 包到缓存目录，服务器地址存 settings.json
 public final class StoreApi {
 
     private static final Gson GSON = new Gson();
@@ -35,14 +31,14 @@ public final class StoreApi {
     private StoreApi() {
     }
 
-    /** 商店数据根目录：.minecraft/Eastern/store/ */
+
     public static File storeDir() {
         File dir = new File(MinecraftClient.getInstance().runDirectory, Eastern.name + "/store");
         if (!dir.exists()) dir.mkdirs();
         return dir;
     }
 
-    /** 已安装缓存目录 */
+
     public static File cacheDir() {
         File dir = new File(storeDir(), "cache");
         if (!dir.exists()) dir.mkdirs();
@@ -57,7 +53,7 @@ public final class StoreApi {
     }
 
     public static synchronized void setServerUrl(String url) {
-        // 去尾部斜杠
+
         serverUrl = url == null ? "" : url.trim();
         if (serverUrl.endsWith("/")) {
             serverUrl = serverUrl.substring(0, serverUrl.length() - 1);
@@ -95,9 +91,9 @@ public final class StoreApi {
         }
     }
 
-    // ========== API ==========
 
-    /** 拉取商店列表（异步，回调在 IO 线程，GUI 需自行处理线程安全） */
+
+
     public static CompletableFuture<List<StoreBundle>> fetchList() {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(getServerUrl() + "/api/store/list"))
@@ -118,7 +114,7 @@ public final class StoreApi {
                 });
     }
 
-    /** 下载 ebp 包到缓存目录（带进度回调：0.0~1.0），返回下载的文件 */
+
     public static CompletableFuture<File> download(StoreBundle bundle, Consumer<Float> progress) {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(getServerUrl() + "/api/store/download?id=" + bundle.getId()))
@@ -132,7 +128,7 @@ public final class StoreApi {
                     if (response.statusCode() != 200) {
                         throw new RuntimeException("HTTP " + response.statusCode());
                     }
-                    // ofFile 无进度回调，直接给完成态
+
                     if (progress != null) progress.accept(1f);
                     return new File(cacheDir(), bundle.getId() + ".ebp");
                 });

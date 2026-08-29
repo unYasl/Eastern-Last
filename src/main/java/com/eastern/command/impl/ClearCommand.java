@@ -4,9 +4,8 @@ import com.eastern.command.Command;
 import com.eastern.util.IMinecraft;
 import com.eastern.util.Util;
 
-/**
- * 清屏命令（参考 LiquidBounce CommandClear）：清空聊天记录。
- */
+
+// .clear：清空聊天栏
 public final class ClearCommand extends Command implements IMinecraft {
 
     public ClearCommand() {

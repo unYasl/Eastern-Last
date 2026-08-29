@@ -47,52 +47,38 @@ import java.nio.ByteOrder;
 import java.util.List;
 import java.util.function.Consumer;
 
-/**
- * Scaffold 方块计数指示器 HUD（Opal ScaffoldIsland 风格 + Eastern 定制）。
- * <p>
- * 【Opal 原版结构】
- * - 细进度条 85x2.5：槽 darker0.55，填充水平渐变 darker0.4→原色
- * - 双行文本："N blocks" / "N b/s"
- * - 全部颜色由手持方块 DefaultMapColor 驱动（换方块自动换肤）
- * <p>
- * 【Eastern 定制】
- * - HUDModule 化：EditHUD 拖拽定位 / Scale / Shadow / Blur / Corner Radius 全可调
- * - 3D 等距方块图标（BakedQuad 三面贴图 + ColorMatrix 光照，背包物品同款立体感）
- * - 左侧辉光竖条（TargetHud drawDropShadow 同款：1px 竖条 + blur 辉光，颜色跟 MapColor）
- * - backdrop blur（基类 Blur 设置）+ 外投影（基类 Shadow 设置）
- * - 数量 = hotbar+副手总量（SSNG 语义），进度 = 总量/启用时基准
- * - b/s = Scaffold place() 成功时间戳 1s 滑动窗口
- */
+
+// Scaffold 剩余方块 + b/s 卡片，方块贴图直接从 GL 纹理读回来画
 public class ScaffoldCounterModule extends HUDModule implements IMinecraft {
 
-    // ===== 设置 =====
+
     public final NumberValue radius = new NumberValue("Corner Radius", 5F, 0F, 12F, 1F);
     public final NumberValue scalePct = new NumberValue("Scale", 100F, 50F, 200F, 5F);
 
-    // ===== Opal ScaffoldIsland 几何 =====
-    private static final float BAR_W = 85f;       // 进度条宽
-    private static final float ISLAND_H = 25f;    // 整体高
-    private static final float ICON_X = 5.5f;     // 圆形图标底 x
-    private static final float ICON_Y = 4f;       // 圆形图标底 y
-    private static final float ICON_D = 17f;      // 圆形图标底直径
-    private static final float BAR_X = 28f;       // 进度条 x
-    private static final float BAR_Y = 11.5f;     // 进度条 y
-    private static final float TEXT_X_OFF = BAR_X + BAR_W + 7f; // 文本 x
 
-    // 辉光竖条（TargetHud 同款：blur 8 → sigma 4，spread 0.01）
+    private static final float BAR_W = 85f;
+    private static final float ISLAND_H = 25f;
+    private static final float ICON_X = 5.5f;
+    private static final float ICON_Y = 4f;
+    private static final float ICON_D = 17f;
+    private static final float BAR_X = 28f;
+    private static final float BAR_Y = 11.5f;
+    private static final float TEXT_X_OFF = BAR_X + BAR_W + 7f;
+
+
     private static final float BAR_GLOW_SIGMA = 4f;
     private static final float BAR_GLOW_SPREAD = 0.01f;
 
-    private static final int BG_COLOR = 0x64000000;   // (0,0,0,100)
+    private static final int BG_COLOR = 0x64000000;
     private static final int WHITE = 0xFFFFFFFF;
     private static final int MUTED = 0xFFA0A6B0;
 
-    // ===== 渲染状态 =====
+
     private final Consumer<RenderSkiaEvent> renderListener = this::onRender;
-    private float animatedBarW = -1f;   // 进度条宽度指数平滑动画
+    private float animatedBarW = -1f;
     private long lastFrameMs = 0L;
 
-    // block atlas readback 缓存（key=GL id，atlas 重建时 id 变化自动失效）
+
     private static Image blockAtlasCache;
     private static int blockAtlasGlIdCache;
 
@@ -123,7 +109,7 @@ public class ScaffoldCounterModule extends HUDModule implements IMinecraft {
         EventBus.INSTANCE.unsubscribe(RenderSkiaEvent.class, renderListener);
     }
 
-    // ========== 主渲染 ==========
+
 
     private void onRender(RenderSkiaEvent event) {
         MinecraftClient client = event.client();
@@ -143,7 +129,7 @@ public class ScaffoldCounterModule extends HUDModule implements IMinecraft {
         float rate = scaffold.getCountRate();
         int bps = scaffold.getBlocksPerSecond();
 
-        // 数据源（GL 操作在 Skia 回调外）
+
         ItemStack handStack = scaffold.getHeldBlockStack();
         BlockItem blockItem = handStack.getItem() instanceof BlockItem bi ? bi : null;
         int baseColor = blockItem != null ? mapColorOf(blockItem) : 0xFFFFFF;
@@ -163,7 +149,7 @@ public class ScaffoldCounterModule extends HUDModule implements IMinecraft {
         float line2W = SkiaRenderer.getStringWidth(bpsText, footerFont);
         float width = 130f + Math.max(line1W, line2W);
 
-        // 进度条宽度动画（指数平滑 ≈ Opal EASE_OUT_EXPO 200ms）
+
         long now = System.currentTimeMillis();
         float targetW = rate * BAR_W;
         if (animatedBarW < 0f) {
@@ -196,7 +182,7 @@ public class ScaffoldCounterModule extends HUDModule implements IMinecraft {
             canvas.scale(windowScale, windowScale);
             canvas.translate(originX, originY);
             canvas.scale(hudScale, hudScale);
-            // bottom-anchor（基类约定）：originY = 框底，内容画 [-H, 0]
+
             draw(canvas, 0f, -ISLAND_H, fW,
                     fFaces, fAtlas, fColor,
                     fCount, fUnit, fBps, fTitle, fBody, fFooter, fBarW,
@@ -208,7 +194,7 @@ public class ScaffoldCounterModule extends HUDModule implements IMinecraft {
         if (backdrop != null) backdrop.close();
     }
 
-    /** 实际绘制（local 坐标系：x=0, yTop=框顶；实际渲染与 EditHUD 预览共用） */
+
     private void draw(Canvas canvas, float x, float yTop, float width,
                       FaceSprites faces, Image atlas, int color,
                       String countText, String unitText, String bpsText,
@@ -217,7 +203,7 @@ public class ScaffoldCounterModule extends HUDModule implements IMinecraft {
         float r = Math.min(radius.getValue(), Math.min(width, ISLAND_H) / 2f);
         int aBg = SkiaRenderer.multiplyAlpha(BG_COLOR, alpha);
 
-        // 1. 外投影（基类 Shadow 设置；Watermark 模式：DIFFERENCE clip + blur）
+
         if (isShadowEnabled()) {
             float sigma = getShadowRadius() / 2f;
             try (Paint sp = new Paint()) {
@@ -230,7 +216,7 @@ public class ScaffoldCounterModule extends HUDModule implements IMinecraft {
             }
         }
 
-        // 2. 背景：圆角 clip 内 backdrop blur + (0,0,0,100)（每像素只画一次防暗带）
+
         canvas.save();
         if (r > 0.01f) {
             SkiaRenderer.clipRRect(canvas, x, yTop, width, ISLAND_H, r, ClipMode.INTERSECT);
@@ -243,18 +229,18 @@ public class ScaffoldCounterModule extends HUDModule implements IMinecraft {
         SkiaRenderer.drawRect(canvas, x, yTop, width, ISLAND_H, aBg);
         canvas.restore();
 
-        // 3. 左辉光竖条（TargetHud drawDropShadow 同款几何：1px, y+2.5, h-5, blur 辉光）
-        //    颜色跟 MapColor 主题（非 TargetHud 的纯白 —— 与进度条/图标同色系更和谐）
+
+
         float glowX = x, glowY = yTop + 2.5f, glowW = 1f, glowH = ISLAND_H - 5f;
         int barColor = SkiaRenderer.multiplyAlpha(color, alpha);
         drawGlow(canvas, glowX, glowY, glowW, glowH, SkiaRenderer.multiplyAlpha(color, 0.6f * alpha));
         SkiaRenderer.drawRect(canvas, glowX, glowY, glowW, glowH, barColor);
 
-        // 4. 圆形图标底 17x17：MapColor α120
+
         SkiaRenderer.drawRRect(canvas, x + ICON_X, yTop + ICON_Y, ICON_D, ICON_D, ICON_D / 2f,
                 withAlpha(barColor, 120));
 
-        // 5. 3D 等距方块图标（MC gui 投影：宽 12，总高 13.35，圆底内水平/垂直居中）
+
         if (faces != null && atlas != null) {
             float cubeW = 12f;
             float cubeH = cubeW * 1.1124f;
@@ -263,11 +249,11 @@ public class ScaffoldCounterModule extends HUDModule implements IMinecraft {
                     yTop + ICON_Y + (ICON_D - cubeH) / 2f, cubeW);
         }
 
-        // 6. 进度条槽 85x2.5：darker 0.55（Opal 同款）
+
         float pbX = x + BAR_X, pbY = yTop + BAR_Y;
         SkiaRenderer.drawRRect(canvas, pbX, pbY, BAR_W, 2.5f, 1.25f, darker(barColor, 0.55f));
 
-        // 7. 进度条填充：水平渐变 darker0.4 → 原色（宽度动画）
+
         if (barW > 0.5f) {
             try (Paint p = new Paint()) {
                 p.setAntiAlias(true);
@@ -281,7 +267,7 @@ public class ScaffoldCounterModule extends HUDModule implements IMinecraft {
             }
         }
 
-        // 8. 文本（基线排版：行1 8px + 行2 6px，两行块垂直居中 25px 高）
+
         float textX = x + TEXT_X_OFF;
         float line1Baseline = yTop + 11f;
         float line2Baseline = yTop + 19.5f;
@@ -293,44 +279,33 @@ public class ScaffoldCounterModule extends HUDModule implements IMinecraft {
                 SkiaRenderer.multiplyAlpha(MUTED, alpha));
     }
 
-    // ========== 3D 等距方块（背包物品同款立体感） ==========
 
-    /**
-     * 等距立方体（MC gui 投影 rotation [30°, 225°] 精确复刻）：
-     * - 顶面菱形：宽 s × 高 s/2（2:1 标准等距菱形）
-     * - 侧面垂直高 = s × 0.6124（cos30°/√2 —— vanilla pitch 30° 下垂直边的屏幕投影，
-     *   之前误用 s/2 导致整体压扁 10%）
-     * - 总高 = 1.1124 × s（真实 MC 物品图标同款比例，宽:高 ≈ 1:1.11）
-     * 光照仿 vanilla ambient：顶 1.0 / 右 0.8 / 左 0.6（ColorMatrix 缩放 RGB）。
-     * 三面贴图取自 BakedQuad（顶=UP，左=WEST，右=SOUTH，y=225° 视角实际可见面）。
-     */
+
+
     private void drawIsoCube(Canvas canvas, Image atlas, FaceSprites faces,
                              float left, float top, float s) {
-        // 等距投影关键点
+
         float cx = left + s / 2f;
-        float tX = cx, tY = top;                    // 顶点 T
-        float rX = cx + s / 2f, rY = top + s / 4f;  // 右点 R
-        float bX = cx, bY = top + s / 2f;           // 底点 B
-        float lX = cx - s / 2f, lY = top + s / 4f;  // 左点 L
-        float sideH = s * 0.6124f;                  // 侧面高（cos30°/√2 × s）
+        float tX = cx, tY = top;
+        float rX = cx + s / 2f, rY = top + s / 4f;
+        float bX = cx, bY = top + s / 2f;
+        float lX = cx - s / 2f, lY = top + s / 4f;
+        float sideH = s * 0.6124f;
 
         int aw = atlas.getWidth(), ah = atlas.getHeight();
 
-        // 顶面：unit square (u,v) → L + u*(T-L) + v*(B-L)（菱形 T-R-B-L）
+
         drawQuadFace(canvas, atlas, faces.top(), aw, ah,
                 lX, lY, tX - lX, tY - lY, bX - lX, bY - lY, 1.0f);
-        // 左面：L + u*(B-L) + v*(0, sideH)
+
         drawQuadFace(canvas, atlas, faces.left(), aw, ah,
                 lX, lY, bX - lX, bY - lY, 0f, sideH, 0.6f);
-        // 右面：B + u*(R-B) + v*(0, sideH)
+
         drawQuadFace(canvas, atlas, faces.right(), aw, ah,
                 bX, bY, rX - bX, rY - bY, 0f, sideH, 0.8f);
     }
 
-    /**
-     * 仿射变换画一个面：局部 unit square (0..1)² 经 Matrix33 映射到目标平行四边形，
-     * 起点为 (ox, oy)，u 方向 (ux, uy)，v 方向 (vx, vy)。
-     */
+
     private void drawQuadFace(Canvas canvas, Image atlas, Sprite sprite,
                               int aw, int ah,
                               float ox, float oy, float ux, float uy, float vx, float vy,
@@ -340,7 +315,7 @@ public class ScaffoldCounterModule extends HUDModule implements IMinecraft {
                 sprite.getMinU() * aw, sprite.getMinV() * ah,
                 (sprite.getMaxU() - sprite.getMinU()) * aw,
                 (sprite.getMaxV() - sprite.getMinV()) * ah);
-        // x' = m11*u + m12*v + m13; y' = m21*u + m22*v + m23
+
         Matrix33 m = new Matrix33(new float[]{
                 ux, vx, ox,
                 uy, vy, oy,
@@ -358,7 +333,7 @@ public class ScaffoldCounterModule extends HUDModule implements IMinecraft {
         }
     }
 
-    /** ColorMatrix 光照：RGB × shade，alpha 保留 */
+
     private static ColorFilter makeShade(float shade) {
         return ColorFilter.makeMatrix(new ColorMatrix(new float[]{
                 shade, 0f, 0f, 0f, 0f,
@@ -368,7 +343,7 @@ public class ScaffoldCounterModule extends HUDModule implements IMinecraft {
         }));
     }
 
-    /** 三面贴图（top/left/right；取不到的面 fallback particleSprite） */
+
     private record FaceSprites(Sprite top, Sprite left, Sprite right) {
     }
 
@@ -380,7 +355,7 @@ public class ScaffoldCounterModule extends HUDModule implements IMinecraft {
             if (model == null) return null;
             Sprite fallback = model.particleSprite();
 
-            // MC gui rotation y=225° 可见面：顶 UP / 屏幕左 WEST / 屏幕右 SOUTH
+
             Sprite top = firstQuadSprite(model, Direction.UP);
             Sprite west = firstQuadSprite(model, Direction.WEST);
             Sprite south = firstQuadSprite(model, Direction.SOUTH);
@@ -411,12 +386,9 @@ public class ScaffoldCounterModule extends HUDModule implements IMinecraft {
         return null;
     }
 
-    // ========== block atlas readback 桥（TargetHud 皮肤桥同模式） ==========
 
-    /**
-     * GL 贴图 → Skia Image（缓存 key = GL id，资源重载 atlas 重建时自动失效）。
-     * RGBA→BGRA 交换（GL 内存序 → N32 premul），行序天然一致。
-     */
+
+
     private static Image getBlockAtlasImage(Sprite sprite) {
         try {
             AbstractTexture texture = mc.getTextureManager().getTexture(sprite.getAtlasId());
@@ -459,7 +431,7 @@ public class ScaffoldCounterModule extends HUDModule implements IMinecraft {
         }
     }
 
-    // ========== 辉光（TargetHud drawDropShadow 同款） ==========
+
 
     private static void drawGlow(Canvas canvas, float x, float y, float w, float h, int color) {
         try (Paint paint = new Paint()) {
@@ -476,9 +448,9 @@ public class ScaffoldCounterModule extends HUDModule implements IMinecraft {
         }
     }
 
-    // ========== 工具 ==========
 
-    /** 方块主色：DefaultMapColor（太暗 → 中性灰提亮，黑底可读） */
+
+
     private static int mapColorOf(BlockItem item) {
         int rgb = item.getBlock().getDefaultMapColor().color & 0xFFFFFF;
         float luma = 0.299f * ((rgb >> 16) & 0xFF)
@@ -498,7 +470,7 @@ public class ScaffoldCounterModule extends HUDModule implements IMinecraft {
         return 0xFF000000 | (r << 16) | (g << 8) | b;
     }
 
-    // ========== 尺寸（实际渲染 / EditHUD 框一致） ==========
+
 
     @Override
     public float getHudWidth() {
@@ -510,11 +482,11 @@ public class ScaffoldCounterModule extends HUDModule implements IMinecraft {
         return ISLAND_H * getScale();
     }
 
-    // ========== EditHUD 预览 ==========
+
 
     @Override
     public boolean renderDesignerPreview(Canvas canvas, float slotX, float slotY, float slotW, float slotH, float alpha) {
-        // demo 数据：64 blocks / 5 bps / 当前手持方块（无则石头配色）
+
         Scaffold scaffold = Eastern.instance.getModuleManager().getModule(Scaffold.class);
         ItemStack handStack = scaffold != null ? scaffold.getHeldBlockStack() : ItemStack.EMPTY;
         BlockItem blockItem = handStack.getItem() instanceof BlockItem bi ? bi : null;

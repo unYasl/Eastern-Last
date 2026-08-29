@@ -16,6 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
+// 聊天补全重写：输入以 . 开头就交给客户端自己的命令系统补全，不碰原版指令
 @Mixin(ChatInputSuggestor.class)
 public abstract class MixinChatInputSuggestor implements IMinecraft {
 
