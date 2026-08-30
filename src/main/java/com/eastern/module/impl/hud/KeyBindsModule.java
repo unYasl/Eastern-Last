@@ -8,9 +8,14 @@ import com.eastern.module.value.impl.BoolValue;
 import com.eastern.module.value.impl.NumberValue;
 import com.eastern.util.MathUtil;
 import com.eastern.util.font.SkiaFontManager;
+import com.eastern.util.skia.BlurUtil;
 import com.eastern.util.skia.SkiaRenderer;
 import io.github.humbleui.skija.Canvas;
 import io.github.humbleui.skija.Font;
+import io.github.humbleui.skija.Image;
+import io.github.humbleui.skija.Paint;
+import io.github.humbleui.skija.PaintMode;
+import io.github.humbleui.skija.Surface;
 import io.github.humbleui.types.RRect;
 import io.github.humbleui.types.Rect;
 import net.minecraft.client.MinecraftClient;
@@ -20,29 +25,40 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
-// ThunderHack 风格 KeyBinds（Eastern 适配版）：圆角玻璃底板 + 标题 + 行列表
-// 行布局：模块名（左）…… 键名（右对齐小字），开启白/关闭灰；面板宽高平滑动画
+// KeyBinds v3：Eastern 玻璃面板 + 键帽胶囊设计
+// 设计要点：
+//  - 每个按键渲染成真实"键帽"：深色底 + 顶部高光边 + 圆角，开启时键帽亮 accent
+//  - 模块名左对齐，开白/关灰；行开启时左侧有 accent 指示条 + 行底微亮
+//  - 竖分隔线回归：上下渐隐的细腻分隔（不再是突兀的实线）
+//  - 标题居中，下方一条渐隐分隔；面板宽高各自平滑动画
 public class KeyBindsModule extends HUDModule {
 
     public final BoolValue onlyEnabled = new BoolValue("Only Enabled", false);
     public final BoolValue showTitle = new BoolValue("Show Title", true);
+    public final BoolValue showDivider = new BoolValue("Divider", true);
+    public final BoolValue keycapStyle = new BoolValue("Keycap Style", true);
     public final NumberValue round = new NumberValue("Round", 4F, 0F, 10F, 1F);
     public final NumberValue bgAlpha = new NumberValue("Background Alpha", 48F, 0F, 100F, 1F);
 
-    private static final float ROW_H = 11f;
-    private static final float TITLE_H = 16f;
+    // 4pt 间距体系
+    private static final float ROW_H = 12f;
+    private static final float TITLE_H = 15f;
     private static final float PAD_X = 8f;
-    private static final float PAD_Y = 6f;
-    private static final float KEY_GAP = 12f;
+    private static final float PAD_TOP = 5f;
+    private static final float PAD_BOTTOM = 6f;
+    private static final float NAME_KEY_GAP = 10f;
 
-    // 宽高平滑动画
+    // 键帽
+    private static final float CAP_H = 8.5f;
+    private static final float CAP_PAD_X = 3.5f;
+    private static final float DIVIDER_W = 0.8f;
+
     private float vAnimation = 0f, hAnimation = 0f;
-    private float animSpeed = 0.2f;
 
     private final Consumer<RenderSkiaEvent> renderListener = this::onRender;
 
     public KeyBindsModule() {
-        super("KeyBinds", "ThunderHack style keybinds list.", 0.03f, 0.35f);
+        super("KeyBinds", "Keybinds list with keycap design.", 0.03f, 0.35f);
     }
 
     @Override
@@ -55,7 +71,8 @@ public class KeyBindsModule extends HUDModule {
         EventBus.INSTANCE.unsubscribe(RenderSkiaEvent.class, renderListener);
     }
 
-    private record BindRow(Module module, String name, String keyName, float nameW, float keyW) {
+    private record BindRow(Module module, String name, String keyName,
+                           float nameW, float keyW, boolean on) {
     }
 
     private List<BindRow> collectRows(Font font) {
@@ -69,13 +86,13 @@ public class KeyBindsModule extends HUDModule {
             String keyName = shortKeyName(m.getKey());
             rows.add(new BindRow(m, m.getName(), keyName,
                     font.measureTextWidth(m.getName()),
-                    font.measureTextWidth(keyName)));
+                    font.measureTextWidth(keyName),
+                    m.isEnabled()));
         }
         rows.sort((a, b) -> a.name().compareToIgnoreCase(b.name()));
         return rows;
     }
 
-    // GLFW 键码 → 短键名
     private static String shortKeyName(int key) {
         return switch (key) {
             case GLFW.GLFW_KEY_LEFT_CONTROL -> "LCtrl";
@@ -100,37 +117,36 @@ public class KeyBindsModule extends HUDModule {
             case GLFW.GLFW_KEY_END -> "End";
             default -> {
                 String name = GLFW.glfwGetKeyName(key, 0);
-                if (name != null && !name.isEmpty()) {
-                    yield name.toUpperCase();
-                }
+                if (name != null && !name.isEmpty()) yield name.toUpperCase();
                 yield "K" + key;
             }
         };
     }
 
-    private void measureLayout(Font titleFont, Font rowFont, List<BindRow> rows,
-                               float[] out) {
+    private void measureLayout(List<BindRow> rows, float[] out) {
         float maxNameW = 0f, maxKeyW = 0f;
         for (BindRow row : rows) {
             maxNameW = Math.max(maxNameW, row.nameW());
             maxKeyW = Math.max(maxKeyW, row.keyW());
         }
-        float contentW = rows.isEmpty() ? 40f : maxNameW + KEY_GAP + maxKeyW;
-        float targetW = PAD_X * 2f + Math.max(contentW, 40f);
+        // 键帽比纯文字宽（左右 padding）
+        float keyAreaW = keycapStyle.getValue() ? maxKeyW + CAP_PAD_X * 2f : maxKeyW;
+        float contentW = rows.isEmpty() ? 42f : maxNameW + NAME_KEY_GAP + keyAreaW;
+        float targetW = PAD_X * 2f + Math.max(contentW, 42f);
         float targetH = (showTitle.getValue() ? TITLE_H : 0f)
-                + rows.size() * ROW_H + PAD_Y * 2f;
+                + rows.size() * ROW_H + PAD_TOP + PAD_BOTTOM;
         out[0] = targetW;
-        out[1] = Math.max(targetH, showTitle.getValue() ? TITLE_H + PAD_Y : 14f);
+        out[1] = Math.max(targetH, 18f);
     }
 
     @Override
     public float getHudWidth() {
-        return Math.max(hAnimation, 50f) * getScale();
+        return Math.max(hAnimation, 42f) * getScale();
     }
 
     @Override
     public float getHudHeight() {
-        return Math.max(vAnimation, 20f) * getScale();
+        return Math.max(vAnimation, 18f) * getScale();
     }
 
     private void onRender(RenderSkiaEvent event) {
@@ -143,115 +159,230 @@ public class KeyBindsModule extends HUDModule {
         float originX = getX(client.getWindow().getScaledWidth());
         float originY = getY(client.getWindow().getScaledHeight());
 
+        // blur 取景（PotionHud 同款：截屏 → 面板区域画模糊）
+        Surface surface = SkiaRenderer.getSurface();
+        Image backdrop = isBlurEnabled() && surface != null
+                ? BlurUtil.captureBackbuffer(surface.getWidth(), surface.getHeight()) : null;
+        int fbW = surface != null ? surface.getWidth() : 0;
+        int fbH = surface != null ? surface.getHeight() : 0;
+
         SkiaRenderer.render(canvas -> {
             canvas.save();
             canvas.scale(windowScale, windowScale);
             canvas.translate(originX, originY);
             canvas.scale(hudScale, hudScale);
-            draw(canvas, animSpeed);
+            draw(canvas, 0.2f, backdrop, fbW, fbH);
             canvas.restore();
         });
+
+        if (backdrop != null) backdrop.close();
     }
 
-    // 以 (0,0) 为面板锚点（锚点是底边中心，往上展开）——与 Eastern 其他 HUD 一致
-    private void draw(Canvas canvas, float animSpd) {
+    // 锚点 = 面板左边中点（x=左缘，y=底边），面板往右上展开
+    private void draw(Canvas canvas, float animSpd, Image backdrop, int fbW, int fbH) {
         Font titleFont = SkiaFontManager.getMedium(8f);
-        Font rowFont = SkiaFontManager.getInterMedium(7f);
+        Font rowFont = SkiaFontManager.getInterMedium(6.5f);
         if (titleFont == null || rowFont == null) return;
 
         List<BindRow> rows = collectRows(rowFont);
 
         float[] size = new float[2];
-        measureLayout(titleFont, rowFont, rows, size);
-        float targetW = size[0], targetH = size[1];
+        measureLayout(rows, size);
+        vAnimation = MathUtil.lerp(animSpd, vAnimation, size[1]);
+        hAnimation = MathUtil.lerp(animSpd, hAnimation, size[0]);
 
-        vAnimation = MathUtil.lerp(animSpd, vAnimation, targetH);
-        hAnimation = MathUtil.lerp(animSpd, hAnimation, targetW);
+        int accent = com.eastern.util.ThemeColorUtil.getThemeColor();
+        float w = hAnimation, h = vAnimation;
+        float top = -h;
+
+        if (w <= 1f || h <= 1f) return; // 动画初期跳过
 
         float r = round.getValue();
-        int bgColor = applyAlphaF(0xFF0E0E12, bgAlpha.getValue() / 100f * 0.85f + 0.05f);
-        int accent = com.eastern.util.ThemeColorUtil.getThemeColor();
 
-        float w = hAnimation, h = vAnimation;
-        float panelY = -h;
+        // ===== 阴影（PotionHud 同款：DIFFERENCE 裁剪 + DECAL 模糊外圈）=====
+        if (isShadowEnabled()) {
+            float sr = getShadowRadius();
+            float spread = sr * 0.6f;
+            try (Paint sp = new Paint()) {
+                sp.setColor(applyAlphaF(0xFF000000, 0.45f));
+                sp.setImageFilter(io.github.humbleui.skija.ImageFilter.makeBlur(
+                        sr, sr, io.github.humbleui.skija.FilterTileMode.DECAL));
+                canvas.save();
+                SkiaRenderer.clipRRect(canvas, -spread, top - spread,
+                        w + 2f * spread, h + 2f * spread, r + spread,
+                        io.github.humbleui.skija.ClipMode.DIFFERENCE);
+                canvas.drawRRect(RRect.makeXYWH(-spread, top - spread,
+                        w + 2f * spread, h + 2f * spread, r + spread), sp);
+                canvas.restore();
+            }
+        }
 
-        // 底板 + 顶部高光边（Eastern 玻璃质感）
-        SkiaRenderer.drawRRect(canvas, 0f, panelY, w, h, r, bgColor);
-        try (io.github.humbleui.skija.Paint stroke = new io.github.humbleui.skija.Paint()) {
+        // ===== 面板底 + blur 取景（blur 开启时：先画背景模糊再叠深色底）=====
+        if (backdrop != null && fbW > 0 && fbH > 0) {
+            canvas.save();
+            SkiaRenderer.clipRRect(canvas, 0f, top, w, h, r, io.github.humbleui.skija.ClipMode.INTERSECT);
+            BlurUtil.drawCapturedBackbuffer(canvas, backdrop, fbW, fbH, getBlurRadius(), 1f);
+            canvas.restore();
+        }
+        SkiaRenderer.drawRRect(canvas, 0f, top, w, h, r,
+                applyAlphaF(0xFF0E0E12, bgAlpha.getValue() / 100f * 0.85f + 0.05f));
+        try (Paint stroke = new Paint()) {
             stroke.setAntiAlias(true);
-            stroke.setMode(io.github.humbleui.skija.PaintMode.STROKE);
+            stroke.setMode(PaintMode.STROKE);
             stroke.setStrokeWidth(0.8f);
-            stroke.setColor(applyAlphaF(0xFFFFFFFF, 0.12f));
-            canvas.drawRRect(RRect.makeXYWH(0.4f, panelY + 0.4f, w - 0.8f, h - 0.8f, Math.max(0.4f, r - 0.4f)), stroke);
+            stroke.setColor(applyAlphaF(0xFFFFFFFF, 0.10f));
+            canvas.drawRRect(RRect.makeXYWH(0.4f, top + 0.4f, w - 0.8f, h - 0.8f,
+                    Math.max(0.4f, r - 0.4f)), stroke);
         }
 
-        // ===== 标题：整词绘制不切字，"Key" accent + "Binds" 白（同色系干净渐变感）=====
-        float contentTop = panelY + PAD_Y;
+        float contentTop = top + PAD_TOP;
+
+        // ===== 标题区（图标 + 文字，整体居中，光学对齐）=====
         if (showTitle.getValue()) {
-            String full = "KeyBinds";
-            float fullW = titleFont.measureTextWidth(full);
-            String left = "Key";
-            float leftW = titleFont.measureTextWidth(left);
-            float startX = (w - fullW) / 2f;
             float titleCap = titleFont.getMetrics().getCapHeight();
-            float baseline = contentTop + (TITLE_H - PAD_Y * 1.5f) / 2f + titleCap / 2f;
+            String title = "KeyBinds";
+            float tw = titleFont.measureTextWidth(title);
 
-            SkiaRenderer.drawString(canvas, left, startX, baseline, titleFont, accent);
-            SkiaRenderer.drawString(canvas, full.substring(left.length()), startX + leftW, baseline,
-                    titleFont, 0xFFFFFFFF);
+            // OneConfig 键盘图标（KEYSTROKE）与文字组合居中
+            float iconSize = titleCap * 1.15f;
+            float iconTextGap = 3f;
+            float totalW = iconSize + iconTextGap + tw;
+            float startX = (w - totalW) / 2f;
+            float baseline = contentTop + (TITLE_H - PAD_TOP) / 2f;
 
-            // 标题下分隔：accent 短条居中（比细线精致）
-            float lineW = Math.min(w - PAD_X * 2f, 24f);
-            SkiaRenderer.drawRRect(canvas, (w - lineW) / 2f, panelY + TITLE_H - 3.5f,
-                    lineW, 0.8f, 0.4f, applyAlphaF(accent, 0.45f));
+            // 图标：垂直与文字 capHeight 光学居中
+            com.eastern.ui.oneconfig.OneConfigIcon.draw(canvas,
+                    com.eastern.ui.oneconfig.OneConfigIcon.KEYSTROKE,
+                    startX, baseline - iconSize / 2f, iconSize, iconSize,
+                    applyAlphaF(accent, 0.9f));
 
-            contentTop = panelY + TITLE_H;
+            SkiaRenderer.drawString(canvas, title, startX + iconSize + iconTextGap,
+                    baseline + titleCap / 2f, titleFont, applyAlphaF(0xFFE9F9FF, 0.85f));
+
+            // 标题下分隔线：左右渐隐（中间实、两端透明）
+            if (showDivider.getValue()) {
+                drawFadeLine(canvas, PAD_X, contentTop + TITLE_H - 3f,
+                        Math.max(0f, w - PAD_X * 2f), accent);
+            }
+            contentTop += TITLE_H;
         }
 
-        // ===== 行列表：名字左对齐，键名右对齐（开白关灰，键名用次要色）=====
-        int onColor = 0xFFFFFFFF;
-        int offColor = applyAlphaF(0xFFE9F9FF, 0.55f);
-        int keyColorOff = applyAlphaF(0xFFE9F9FF, 0.42f);
-
+        // ===== 行区 =====
+        int onColor = 0xFFE9F9FF;
+        int offColor = applyAlphaF(0xFFE9F9FF, 0.50f);
         float rowCap = rowFont.getMetrics().getCapHeight();
-        float y = contentTop + ROW_H / 2f;
 
         canvas.save();
-        canvas.clipRect(Rect.makeXYWH(0, panelY, w, h));
+        canvas.clipRect(Rect.makeXYWH(0, top, w, h));
 
+        float y = contentTop;
         for (BindRow row : rows) {
             boolean on = row.module().isEnabled();
-            SkiaRenderer.drawString(canvas, row.name(), PAD_X, y + rowCap / 2f, rowFont,
-                    on ? onColor : offColor);
 
-            // 键名右对齐（开启时键名也用 accent 提示）
-            float keyX = w - PAD_X - row.keyW();
-            SkiaRenderer.drawString(canvas, row.keyName(), keyX, y + rowCap / 2f, rowFont,
-                    on ? applyAlphaF(accent, 0.85f) : keyColorOff);
+            // 开启行：左侧 accent 指示条 + 行底微亮
+            if (on) {
+                SkiaRenderer.drawRRect(canvas, 2f, y + 1.5f, w - 4f, ROW_H - 3f, 2.5f,
+                        applyAlphaF(accent, 0.08f));
+                SkiaRenderer.drawRRect(canvas, 2f, y + ROW_H / 2f - 2f, 1.2f, 4f, 0.6f,
+                        applyAlphaF(accent, 0.75f));
+            }
+
+            // 模块名（左对齐）
+            float nameX = on ? 6.5f : PAD_X;
+            SkiaRenderer.drawString(canvas, row.name(), nameX, y + ROW_H / 2f + rowCap / 2f,
+                    rowFont, on ? onColor : offColor);
+
+            // 键名：键帽 or 纯文字（右对齐）
+            float capW = row.keyW() + CAP_PAD_X * 2f;
+            float capX = w - PAD_X - capW;
+            float capY = y + (ROW_H - CAP_H) / 2f;
+
+            if (keycapStyle.getValue() && capW > 0f && capX >= 0f) {
+                drawKeycap(canvas, row.keyName(), rowFont, capX, capY, capW, CAP_H, on, accent);
+            } else if (keycapStyle.getValue()) {
+                // 面板宽度动画中（capX<0）：先画纯文字，避免负坐标键帽
+                float keyX = w - PAD_X - row.keyW();
+                if (keyX >= 0f) {
+                    SkiaRenderer.drawString(canvas, row.keyName(), keyX, y + ROW_H / 2f + rowCap / 2f,
+                            rowFont, on ? applyAlphaF(accent, 0.9f) : applyAlphaF(0xFFE9F9FF, 0.38f));
+                }
+            } else {
+                float keyX = w - PAD_X - row.keyW();
+                SkiaRenderer.drawString(canvas, row.keyName(), keyX, y + ROW_H / 2f + rowCap / 2f,
+                        rowFont, on ? applyAlphaF(accent, 0.9f) : applyAlphaF(0xFFE9F9FF, 0.38f));
+            }
 
             y += ROW_H;
         }
         canvas.restore();
     }
 
-    // EditHUD 设计师预览：直接算目标尺寸并完整绘制
+    // 键帽：深色底 + 顶部高光 + 按键文字；开启时 accent 亮色键帽
+    private void drawKeycap(Canvas canvas, String key, Font font, float x, float y,
+                            float w, float h, boolean on, int accent) {
+        if (w <= 0f || h <= 0f) return;
+        float r = Math.min(2.5f, Math.min(w / 2f, h / 2f));
+
+        if (on) {
+            // 亮键帽：accent 半透明底
+            SkiaRenderer.drawRRect(canvas, x, y, w, h, r, applyAlphaF(accent, 0.16f));
+            try (Paint stroke = new Paint()) {
+                stroke.setAntiAlias(true);
+                stroke.setMode(PaintMode.STROKE);
+                stroke.setStrokeWidth(0.7f);
+                stroke.setColor(applyAlphaF(accent, 0.55f));
+                float sw = Math.max(0.1f, w - 0.7f);
+                float sh = Math.max(0.1f, h - 0.7f);
+                canvas.drawRRect(RRect.makeXYWH(x + 0.35f, y + 0.35f, sw, sh,
+                        Math.max(0.05f, r - 0.35f)), stroke);
+            }
+        } else {
+            // 暗键帽：深底 + 顶部高光线（键帽立体感）
+            SkiaRenderer.drawRRect(canvas, x, y, w, h, r, applyAlphaF(0xFF000000, 0.38f));
+            float sw = Math.max(0.1f, w - 1f);
+            float sh = Math.max(0.1f, h - 1f);
+            SkiaRenderer.drawRRect(canvas, x + 0.5f, y + 0.5f, sw, sh, Math.max(0.05f, r - 0.5f),
+                    applyAlphaF(0xFFFFFFFF, 0.05f));
+        }
+
+        float cap = font.getMetrics().getCapHeight();
+        SkiaRenderer.drawString(canvas, key, x + CAP_PAD_X, y + h / 2f + cap / 2f, font,
+                on ? applyAlphaF(accent, 0.95f) : applyAlphaF(0xFFE9F9FF, 0.55f));
+    }
+
+    // 渐隐分隔线：中间实两端透（透明度阶梯近似渐隐）
+    // 注意：面板宽度动画从 0 涨起，w 可能为 0 或极小值，所有矩形必须先 clamp 非负
+    private void drawFadeLine(Canvas canvas, float x, float y, float w, int color) {
+        if (w <= 1f) return; // 宽度还没长出来就不画
+
+        float half = w / 2f;
+        // 中段最实
+        SkiaRenderer.drawRect(canvas, x + w * 0.25f, y, w * 0.5f, 0.7f,
+                applyAlphaF(color, 0.55f));
+        // 左右两翼较淡（先 clamp 保证 >= 0）
+        float wingW = Math.max(0f, w * 0.25f);
+        SkiaRenderer.drawRect(canvas, x, y, wingW, 0.7f,
+                applyAlphaF(color, 0.30f));
+        SkiaRenderer.drawRect(canvas, x + w * 0.75f, y, wingW, 0.7f,
+                applyAlphaF(color, 0.30f));
+    }
+
+    // EditHUD 预览：直接到位不播动画
     @Override
     public boolean renderDesignerPreview(Canvas canvas, float slotX, float slotY, float slotW, float slotH, float alpha) {
-        // 预览时直接到位，不播动画
         float oldV = vAnimation, oldH = hAnimation;
-        Font rowFont = SkiaFontManager.getInterMedium(7f);
-        Font titleFont = SkiaFontManager.getMedium(8f);
-        if (rowFont != null && titleFont != null) {
+        Font rowFont = SkiaFontManager.getInterMedium(6.5f);
+        if (rowFont != null) {
             float[] size = new float[2];
-            measureLayout(titleFont, rowFont, collectRows(rowFont), size);
+            measureLayout(collectRows(rowFont), size);
             vAnimation = size[1];
             hAnimation = size[0];
         }
 
         canvas.save();
-        canvas.translate(slotX, slotY + slotH); // 锚点=底边
+        canvas.translate(slotX, slotY + slotH);
         canvas.scale(getScale(), getScale());
-        draw(canvas, 1f);
+        draw(canvas, 1f, null, 0, 0);
         canvas.restore();
 
         vAnimation = oldV;
