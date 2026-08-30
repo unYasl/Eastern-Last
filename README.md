@@ -1,6 +1,6 @@
 # Eastern
 
-Minecraft 1.21.11 Fabric 客户端（PvP / 辅助 / 自绘 UI）。基于 Dsj's RemixClient 重构，UI 全面换用 Skia 自绘。
+Minecraft 1.21.11 Fabric 客户端。基于 Dsj's RemixClient 重构，UI 全面换用 Skia 自绘。
 
 > 原神牛逼
 
@@ -91,26 +91,6 @@ Minecraft 1.21.11 Fabric 客户端（PvP / 辅助 / 自绘 UI）。基于 Dsj's 
 - 发包拦截全挂在 `management/packet`：`SubCore` 是基类（active 时把包吞进队列，release 时一次性补发），Backtrack/Blink/Delay/FakeLag/LagRange 都是它的实现。
 - **禁止**加入「扣 KeepAlive / 吞 sprint 包」类逻辑（详见下文已删除的 Disabler）。
 
-### 网易登录 / 代理（netease）
-
-- 网易服务器不走 Mojang 正版流程：`YggdrasilClient` → `X19ApiClient` 换密钥 → `GameConnection` 起 MITM 代理。
-- 客户端↔代理：明文、无压缩；代理↔服务器：AES/CFB8 加密 + zlib 压缩。包格式编解码在 `FrameCodec`，加密在 `util/crypto`（ChaCha8 / Skip32 / HttpCipher / NeteaseBinary / X19TokenSigner）。
-
-## 已删除的东西（别再加回来）
-
-- **SpotifyModule / SpotifyAPI**：一开就崩端，且崩前自动保存把 `enabled=true` 写进配置 → 重启加载再崩，形成崩溃死循环。连带删掉了 build.gradle 里的 spotify/okhttp 依赖整块。
-- **Disabler**：吞 START_SPRINTING 包 + 扣 KeepAlive/Pong 包，导致 GrimAC Simulation 判定 vl 爆表（搭路时 2 格级偏移）。**禁止再引入扣 KeepAlive / 吞 sprint 包逻辑**。
-- **RiseClickGui**：用户嫌丑删除。`RiseFonts` / `RiseThemes` 保留（Rise ArrayList 在用）。
-- 未使用的旧模块（已删或不在注册列表）：TabGUI、DisablerDisplay、Chams、NoFog、假格挡 / Use Item 格挡模式、FailSwing、Crosshair、JumpCircle、Particles、Trajectory。
-
-## 参考源码（重要）
-
-同目录 `D:\Project2\` 下放了一堆上游源码，本项目的多数 UI / 模块是 **1:1 移植**：
-
-`Nitro源码-部分`、`Opal-V2`、`Rise-6.9.5-main`、`Starain`（Starain-*）、`Naven`（NavenAlpha）、`Zen-master`、`OneConfig-1`、`PVPUtils-main`、`Southside-sell-source-main`、`ssng`、`Prism` 等。
-
-**改任何移植来的代码前，先翻对应的上游源文件**，很多公式、动画参数、坐标是照搬的，改一个数字可能破坏整体手感。
-
 ## 技术栈 / 依赖
 
 - **Minecraft 1.21.11** + Fabric Loader 0.19.3 + Fabric API 0.141.4+1.21.11 + Yarn 映射 `1.21.11+build.6`
@@ -130,7 +110,5 @@ Minecraft 1.21.11 Fabric 客户端（PvP / 辅助 / 自绘 UI）。基于 Dsj's 
 - `gradle.properties` 里的 `org.gradle.java.home` 是本机路径，**换机器必须改**。
 - `.devauth_cache` 是本地登录缓存，别提交。
 - 这个仓库的默认分支是 `main`（已把 master 合并进来），开发直接推 master 或提 PR 都行。
-
-
-##
+ ## Yasl
 Yasl|26.8.29
