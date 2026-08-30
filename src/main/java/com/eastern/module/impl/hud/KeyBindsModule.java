@@ -272,6 +272,11 @@ public class KeyBindsModule extends HUDModule {
         int offColor = applyAlphaF(0xFFE9F9FF, 0.50f);
         float rowCap = rowFont.getMetrics().getCapHeight();
 
+        // 统一键帽宽：取最长键名宽度，所有行等宽（整齐不参差）
+        float maxKeyW = 0f;
+        for (BindRow row : rows) maxKeyW = Math.max(maxKeyW, row.keyW());
+        float capW = keycapStyle.getValue() ? maxKeyW + CAP_PAD_X * 2f : 0f;
+
         canvas.save();
         canvas.clipRect(Rect.makeXYWH(0, top, w, h));
 
@@ -292,24 +297,18 @@ public class KeyBindsModule extends HUDModule {
             SkiaRenderer.drawString(canvas, row.name(), nameX, y + ROW_H / 2f + rowCap / 2f,
                     rowFont, on ? onColor : offColor);
 
-            // 键名：键帽 or 纯文字（右对齐）
-            float capW = row.keyW() + CAP_PAD_X * 2f;
+            // 键名：键帽（统一宽、文字居中）or 纯文字（右对齐）
             float capX = w - PAD_X - capW;
             float capY = y + (ROW_H - CAP_H) / 2f;
 
             if (keycapStyle.getValue() && capW > 0f && capX >= 0f) {
-                drawKeycap(canvas, row.keyName(), rowFont, capX, capY, capW, CAP_H, on, accent);
-            } else if (keycapStyle.getValue()) {
-                // 面板宽度动画中（capX<0）：先画纯文字，避免负坐标键帽
+                drawKeycap(canvas, row.keyName(), rowFont, capX, capY, capW, CAP_H, on, accent, row.keyW());
+            } else {
                 float keyX = w - PAD_X - row.keyW();
                 if (keyX >= 0f) {
                     SkiaRenderer.drawString(canvas, row.keyName(), keyX, y + ROW_H / 2f + rowCap / 2f,
                             rowFont, on ? applyAlphaF(accent, 0.9f) : applyAlphaF(0xFFE9F9FF, 0.38f));
                 }
-            } else {
-                float keyX = w - PAD_X - row.keyW();
-                SkiaRenderer.drawString(canvas, row.keyName(), keyX, y + ROW_H / 2f + rowCap / 2f,
-                        rowFont, on ? applyAlphaF(accent, 0.9f) : applyAlphaF(0xFFE9F9FF, 0.38f));
             }
 
             y += ROW_H;
@@ -317,9 +316,9 @@ public class KeyBindsModule extends HUDModule {
         canvas.restore();
     }
 
-    // 键帽：深色底 + 顶部高光 + 按键文字；开启时 accent 亮色键帽
+    // 键帽：统一宽度 + 文字水平居中；深色底 + 顶部高光；开启时 accent 亮色键帽
     private void drawKeycap(Canvas canvas, String key, Font font, float x, float y,
-                            float w, float h, boolean on, int accent) {
+                            float w, float h, boolean on, int accent, float textW) {
         if (w <= 0f || h <= 0f) return;
         float r = Math.min(2.5f, Math.min(w / 2f, h / 2f));
 
@@ -345,8 +344,10 @@ public class KeyBindsModule extends HUDModule {
                     applyAlphaF(0xFFFFFFFF, 0.05f));
         }
 
+        // 文字在统一宽键帽内水平居中
         float cap = font.getMetrics().getCapHeight();
-        SkiaRenderer.drawString(canvas, key, x + CAP_PAD_X, y + h / 2f + cap / 2f, font,
+        float textX = x + (w - Math.min(textW, w)) / 2f;
+        SkiaRenderer.drawString(canvas, key, textX, y + h / 2f + cap / 2f, font,
                 on ? applyAlphaF(accent, 0.95f) : applyAlphaF(0xFFE9F9FF, 0.55f));
     }
 
