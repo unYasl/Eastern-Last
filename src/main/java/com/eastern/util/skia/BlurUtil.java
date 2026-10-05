@@ -22,10 +22,25 @@ public final class BlurUtil {
     private static ByteBuffer pixelBuffer;
     private static int pixelBufferSize;
 
+    private static Data sharedCaptureData;
+    private static int sharedCapW = -1;
+    private static int sharedCapH = -1;
+    private static int sharedFrameW = -1;
+    private static int sharedFrameH = -1;
+    private static boolean sharedCaptureValid = false;
+    private static byte[] readbackPixels;
+
+    private static final java.util.Map<Float, ImageFilter> BLUR_FILTER_CACHE = new java.util.HashMap<>();
+
     private BlurUtil() {
     }
 
-    public static void drawBlurredImage(Canvas canvas, Image image, Rect src, Rect dst, float blurSigma, float alpha) {
+    public static void beginFrame() {
+        sharedCaptureValid = false;
+    }
+
+    public static void drawBlurredImage(Canvas canvas, Image image, Rect src, Rect dst,
+                                        float blurSigma, float alpha) {
         if (canvas == null || image == null || src == null || dst == null) return;
         if (dst.getWidth() <= 0f || dst.getHeight() <= 0f) return;
 
@@ -35,10 +50,17 @@ public final class BlurUtil {
         try (Paint paint = new Paint()) {
             paint.setAlphaf(clampedAlpha);
             if (blurSigma > 0.01f) {
-                try (ImageFilter blur = ImageFilter.makeBlur(blurSigma, blurSigma, FilterTileMode.CLAMP)) {
+                ImageFilter blur = BLUR_FILTER_CACHE.computeIfAbsent(blurSigma, s -> {
+                    try {
+                        return ImageFilter.makeBlur(s, s, FilterTileMode.CLAMP);
+                    } catch (Exception e) {
+                        return null;
+                    }
+                });
+                if (blur != null) {
                     paint.setImageFilter(blur);
-                    canvas.drawImageRect(image, src, dst, SamplingMode.LINEAR, paint, true);
                 }
+                canvas.drawImageRect(image, src, dst, SamplingMode.LINEAR, paint, true);
             } else {
                 canvas.drawImageRect(image, src, dst, SamplingMode.LINEAR, paint, true);
             }
@@ -80,8 +102,12 @@ public final class BlurUtil {
     public static Image captureBackbuffer(int width, int height) {
         if (width <= 0 || height <= 0) return null;
 
-        int capW = Math.max(1, width / 2);
-        int capH = Math.max(1, height / 2);
+        if (sharedCaptureValid && sharedCaptureData != null && sharedFrameW == width && sharedFrameH == height) {
+            return makeSharedImage();
+        }
+
+        int capW = Math.max(1, width / 4);
+        int capH = Math.max(1, height / 4);
 
         if (!ensureCaptureFbo(capW, capH)) return null;
 
@@ -101,35 +127,57 @@ public final class BlurUtil {
             pixelBufferSize = needed;
         }
         pixelBuffer.clear();
-        GL11.glReadPixels(0, 0, capW, capH, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, pixelBuffer);
+
+        GL11.glReadPixels(0, 0, capW, capH, GL12.GL_BGRA, GL11.GL_UNSIGNED_BYTE, pixelBuffer);
 
         GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, prevReadFbo);
         GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, prevDrawFbo);
 
-        ImageInfo info = ImageInfo.makeN32Premul(capW, capH);
-        byte[] pixels = new byte[needed];
-        pixelBuffer.rewind();
-        pixelBuffer.get(pixels);
-        for (int i = 0; i < pixels.length; i += 4) {
-            byte r = pixels[i];
-            pixels[i] = pixels[i + 2];
-            pixels[i + 2] = r;
-            pixels[i + 3] = (byte) 255;
+        if (readbackPixels == null || readbackPixels.length < needed) {
+            readbackPixels = new byte[needed];
         }
+        byte[] pixels = readbackPixels;
+        pixelBuffer.rewind();
+        pixelBuffer.get(pixels, 0, needed);
+
+        for (int i = 3; i < needed; i += 4) {
+            pixels[i] = (byte) 255;
+        }
+
+        Data newData;
         try {
-            return Image.makeRasterFromBytes(info, pixels, (long) capW * 4);
+            newData = Data.makeFromBytes(pixels, 0, needed);
+        } catch (Exception ignored) {
+            return null;
+        }
+        if (sharedCaptureData != null) {
+            sharedCaptureData.close();
+        }
+        sharedCaptureData = newData;
+        sharedCapW = capW;
+        sharedCapH = capH;
+        sharedFrameW = width;
+        sharedFrameH = height;
+        sharedCaptureValid = true;
+        return makeSharedImage();
+    }
+
+    private static Image makeSharedImage() {
+        if (sharedCaptureData == null) return null;
+        try {
+            ImageInfo info = ImageInfo.makeN32Premul(sharedCapW, sharedCapH);
+            return Image.makeRasterFromData(info, sharedCaptureData, (long) sharedCapW * 4);
         } catch (Exception ignored) {
             return null;
         }
     }
 
-
     public static void drawCapturedBackbuffer(Canvas canvas, Image captured, int width, int height,
                                               float blurSigma, float alpha) {
         if (canvas == null || captured == null || captured.isClosed() || width <= 0 || height <= 0) return;
 
-        float halfSigma = Math.max(0.5f, blurSigma * 0.5f);
-        try (ImageFilter blurFilter = ImageFilter.makeBlur(halfSigma, halfSigma, FilterTileMode.CLAMP);
+        float scaledSigma = Math.max(0.5f, blurSigma * 0.25f);
+        try (ImageFilter blurFilter = ImageFilter.makeBlur(scaledSigma, scaledSigma, FilterTileMode.CLAMP);
              Paint paint = new Paint()) {
             paint.setImageFilter(blurFilter);
             paint.setAlphaf(Math.min(1f, Math.max(0f, alpha)));

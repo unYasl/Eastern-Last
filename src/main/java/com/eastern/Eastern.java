@@ -17,6 +17,7 @@ import com.eastern.ui.clickgui.ClickGuiScreen;
 import com.eastern.ui.hud.HUDDesignerScreen;
 import com.eastern.util.IMinecraft;
 import com.eastern.util.font.SkiaFontManager;
+import com.eastern.util.skia.BlurUtil;
 import com.eastern.util.skia.SkiaRenderer;
 import com.eastern.util.system.SMTCManager;
 import lombok.Getter;
@@ -142,6 +143,8 @@ public class Eastern implements IMinecraft, ClientModInitializer {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client == null) return;
 
+        BlurUtil.beginFrame();
+
         instance.ensureWindowIconSet(client);
 
         if (StartupOverlayManager.isActive()) {
@@ -160,6 +163,10 @@ public class Eastern implements IMinecraft, ClientModInitializer {
         }
 
         if (client.currentScreen instanceof com.eastern.gui.mainmenu.EasternMultiplayerScreen screen) {
+            SkiaRenderer.render(screen::renderSkia);
+        }
+
+        if (client.currentScreen instanceof com.eastern.gui.mainmenu.EasternViaFabricPlusScreen screen) {
             SkiaRenderer.render(screen::renderSkia);
         }
 

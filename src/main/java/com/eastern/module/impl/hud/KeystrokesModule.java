@@ -2,11 +2,13 @@ package com.eastern.module.impl.hud;
 
 import com.eastern.event.EventBus;
 import com.eastern.event.impl.RenderSkiaEvent;
+import com.eastern.module.value.impl.BoolValue;
 import com.eastern.module.value.impl.NumberValue;
 import com.eastern.util.render.NitroTheme;
+import com.eastern.util.skia.BlurUtil;
 import com.eastern.util.skia.SkiaRenderer;
-import io.github.humbleui.skija.Canvas;
-import io.github.humbleui.skija.Font;
+import io.github.humbleui.skija.*;
+import io.github.humbleui.types.Rect;
 
 import java.util.function.Consumer;
 
@@ -16,6 +18,10 @@ public class KeystrokesModule extends HUDModule {
 
     public final NumberValue scalePct = new NumberValue("Scale", 100F, 50F, 200F, 5F);
 
+    public final BoolValue blur = new BoolValue("Blur", true);
+    public final NumberValue blurRadius = new NumberValue("Blur Radius", 8F, 1F, 30F, 1F, blur::getValue);
+    public final BoolValue shadow = new BoolValue("Shadow", true);
+    public final NumberValue shadowRadius = new NumberValue("Shadow Radius", 10F, 1F, 30F, 0.5F, shadow::getValue);
 
     private static final float KEY = 22f;
     private static final float GAP = 2f;
@@ -28,7 +34,7 @@ public class KeystrokesModule extends HUDModule {
 
     private static final int WHITE = 0xFFFFFFFF;
     private static final int WHITE_70 = 0xB3FFFFFF;
-
+    private static final int SHADOW_COLOR = 0x66000000;
 
     private float wA, aA, sA, dA, spaceA, lmbA, rmbA;
 
@@ -97,6 +103,11 @@ public class KeystrokesModule extends HUDModule {
         float originX = getX(client.getWindow().getScaledWidth());
         float originY = getY(client.getWindow().getScaledHeight());
 
+        Surface surface = SkiaRenderer.getSurface();
+        Image backdrop = blur.getValue() && surface != null ? BlurUtil.captureBackbuffer(surface.getWidth(), surface.getHeight()) : null;
+        int fbW = surface != null ? surface.getWidth() : 0;
+        int fbH = surface != null ? surface.getHeight() : 0;
+
         SkiaRenderer.render(canvas -> {
             canvas.save();
             canvas.scale(windowScale, windowScale);
@@ -104,13 +115,49 @@ public class KeystrokesModule extends HUDModule {
             canvas.scale(hudScale, hudScale);
 
 
-            draw(canvas, -H);
+//            draw(canvas, -H);
+            float yTop = -H;
+            try (PathBuilder pb = new PathBuilder()) {
+                float row2Y = yTop + KEY + GAP;
+                float row3Y = row2Y + KEY + GAP;
+                float row4Y = row3Y + MOUSE_H + GAP;
+                pb.addRect(Rect.makeXYWH((W - KEY) / 2f, yTop, KEY, KEY));
+                pb.addRect(Rect.makeXYWH(0f, row2Y, KEY, KEY));
+                pb.addRect(Rect.makeXYWH(KEY + GAP, row2Y, KEY, KEY));
+                pb.addRect(Rect.makeXYWH((KEY + GAP) * 2f, row2Y, KEY, KEY));
+                pb.addRect(Rect.makeXYWH(0f, row3Y, MOUSE_W, MOUSE_H));
+                pb.addRect(Rect.makeXYWH(MOUSE_W + GAP, row3Y, MOUSE_W, MOUSE_H));
+                pb.addRect(Rect.makeXYWH((W - SPACE_W) / 2f, row4Y, SPACE_W, SPACE_H));
+                try (Path union = pb.build()) {
+                    if (shadow.getValue()) {
+                        float sr = shadowRadius.getValue();
+                        try (Paint sp = new Paint()) {
+                            sp.setColor(SHADOW_COLOR);
+                            sp.setImageFilter(ImageFilter.makeBlur(sr, sr, FilterTileMode.DECAL));
+                            canvas.save();
+                            canvas.clipPath(union, ClipMode.DIFFERENCE, true);
+                            canvas.drawPath(union, sp);
+                            canvas.restore();
+                        }
+                    }
+                    if (backdrop != null && fbW > 0 && fbH > 0) {
+                        canvas.save();
+                        canvas.clipPath(union, ClipMode.INTERSECT);
+                        BlurUtil.drawCapturedBackbuffer(canvas, backdrop, fbW, fbH, blurRadius.getValue(), 1f);
+                        canvas.restore();
+                    }
+                }
+            }
+            int keyBg = blur.getValue() ? ((NitroTheme.BG_COLOR & 0x00FFFFFF) | 0x60000000) : NitroTheme.BG_COLOR;
+            draw(canvas, yTop, keyBg);
             canvas.restore();
         });
+        if (backdrop != null) backdrop.close();
     }
 
 
-    private void draw(Canvas canvas, float yTop) {
+//    private void draw(Canvas canvas, float yTop) {
+    private void draw(Canvas canvas, float yTop, int keyBg) {
         Font font = com.eastern.util.font.SkiaFontManager.getFont("nitro-misans", 8f);
         int accent = NitroTheme.getClientColor(1);
 
@@ -120,16 +167,23 @@ public class KeystrokesModule extends HUDModule {
         float row4Y = row3Y + MOUSE_H + GAP;
 
 
-        drawKey(canvas, font, "W", (W - KEY) / 2f, row1Y, KEY, KEY, wA, accent);
-
-        drawKey(canvas, font, "A", 0f, row2Y, KEY, KEY, aA, accent);
-        drawKey(canvas, font, "S", KEY + GAP, row2Y, KEY, KEY, sA, accent);
-        drawKey(canvas, font, "D", (KEY + GAP) * 2f, row2Y, KEY, KEY, dA, accent);
-
-        drawKey(canvas, font, "LMB", 0f, row3Y, MOUSE_W, MOUSE_H, lmbA, accent);
-        drawKey(canvas, font, "RMB", MOUSE_W + GAP, row3Y, MOUSE_W, MOUSE_H, rmbA, accent);
-
-        drawKey(canvas, null, "", (W - SPACE_W) / 2f, row4Y, SPACE_W, SPACE_H, spaceA, accent);
+//        drawKey(canvas, font, "W", (W - KEY) / 2f, row1Y, KEY, KEY, wA, accent);
+//
+//        drawKey(canvas, font, "A", 0f, row2Y, KEY, KEY, aA, accent);
+//        drawKey(canvas, font, "S", KEY + GAP, row2Y, KEY, KEY, sA, accent);
+//        drawKey(canvas, font, "D", (KEY + GAP) * 2f, row2Y, KEY, KEY, dA, accent);
+//
+//        drawKey(canvas, font, "LMB", 0f, row3Y, MOUSE_W, MOUSE_H, lmbA, accent);
+//        drawKey(canvas, font, "RMB", MOUSE_W + GAP, row3Y, MOUSE_W, MOUSE_H, rmbA, accent);
+//
+//        drawKey(canvas, null, "", (W - SPACE_W) / 2f, row4Y, SPACE_W, SPACE_H, spaceA, accent);
+        drawKey(canvas, font, "W", (W - KEY) / 2f, row1Y, KEY, KEY, wA, accent, keyBg);
+        drawKey(canvas, font, "A", 0f, row2Y, KEY, KEY, aA, accent, keyBg);
+        drawKey(canvas, font, "S", KEY + GAP, row2Y, KEY, KEY, sA, accent, keyBg);
+        drawKey(canvas, font, "D", (KEY + GAP) * 2f, row2Y, KEY, KEY, dA, accent, keyBg);
+        drawKey(canvas, font, "LMB", 0f, row3Y, MOUSE_W, MOUSE_H, lmbA, accent, keyBg);
+        drawKey(canvas, font, "RMB", MOUSE_W + GAP, row3Y, MOUSE_W, MOUSE_H, rmbA, accent, keyBg);
+        drawKey(canvas, null, "", (W - SPACE_W) / 2f, row4Y, SPACE_W, SPACE_H, spaceA, accent, keyBg);
 
         if (font != null) {
             float barW = SPACE_W * 0.55f;
@@ -140,9 +194,12 @@ public class KeystrokesModule extends HUDModule {
     }
 
 
+//    private void drawKey(Canvas canvas, Font font, String label, float x, float y,
+//                         float w, float h, float pressAnim, int accent) {
     private void drawKey(Canvas canvas, Font font, String label, float x, float y,
-                         float w, float h, float pressAnim, int accent) {
-        SkiaRenderer.drawSquircle(canvas, x, y, w, h, 4f, NitroTheme.BG_COLOR);
+                         float w, float h, float pressAnim, int accent, int keyBg) {
+//        SkiaRenderer.drawSquircle(canvas, x, y, w, h, 4f, NitroTheme.BG_COLOR);
+        SkiaRenderer.drawSquircle(canvas, x, y, w, h, 4f, keyBg);
         if (pressAnim > 0.003f) {
             SkiaRenderer.drawSquircle(canvas, x, y, w, h, 4f,
                     SkiaRenderer.multiplyAlpha(accent, pressAnim * 0.85f));
@@ -166,7 +223,8 @@ public class KeystrokesModule extends HUDModule {
         canvas.save();
         canvas.translate(slotX, slotY);
         canvas.scale(getScale(), getScale());
-        draw(canvas, 0f);
+//        draw(canvas, 0f);
+        draw(canvas, 0f, NitroTheme.BG_COLOR);
         canvas.restore();
         return true;
     }

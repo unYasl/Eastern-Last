@@ -13,13 +13,7 @@ import com.eastern.util.font.SkiaFontManager;
 import com.eastern.util.render.NitroTheme;
 import com.eastern.util.skia.BlurUtil;
 import com.eastern.util.skia.SkiaRenderer;
-import io.github.humbleui.skija.Canvas;
-import io.github.humbleui.skija.ClipMode;
-import io.github.humbleui.skija.Image;
-import io.github.humbleui.skija.ImageFilter;
-import io.github.humbleui.skija.FilterTileMode;
-import io.github.humbleui.skija.Paint;
-import io.github.humbleui.skija.Surface;
+import io.github.humbleui.skija.*;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.client.network.PlayerListEntry;
@@ -642,17 +636,18 @@ public class WatermarkModule extends HUDModule {
 
 
         if (isShadowEnabled()) {
-            try (Paint sp = new Paint()) {
-                sp.setColor(SkiaRenderer.multiplyAlpha(SS_SHADOW_COLOR, alpha));
-                sp.setImageFilter(ImageFilter.makeBlur(SS_SHADOW_SIGMA, SS_SHADOW_SIGMA, FilterTileMode.DECAL));
-                canvas.save();
-                canvas.clipRect(io.github.humbleui.types.Rect.makeXYWH(
-                        cx - SS_SHADOW_SPREAD, cy - SS_SHADOW_SPREAD,
-                        capsuleW + 2f * SS_SHADOW_SPREAD, th + 2f * SS_SHADOW_SPREAD), ClipMode.DIFFERENCE);
-                canvas.drawRect(io.github.humbleui.types.Rect.makeXYWH(
-                        cx - SS_SHADOW_SPREAD, cy - SS_SHADOW_SPREAD,
-                        capsuleW + 2f * SS_SHADOW_SPREAD, th + 2f * SS_SHADOW_SPREAD), sp);
-                canvas.restore();
+            try (PathBuilder pb = new PathBuilder()) {
+                pb.addRect(io.github.humbleui.types.Rect.makeXYWH(cx, cy, capsuleW, th));
+                try (Path path = pb.build()) {
+                    try (Paint sp = new Paint()) {
+                        sp.setColor(SkiaRenderer.multiplyAlpha(SS_SHADOW_COLOR, alpha));
+                        sp.setImageFilter(ImageFilter.makeBlur(SS_SHADOW_SIGMA, SS_SHADOW_SIGMA, FilterTileMode.DECAL));
+                        canvas.save();
+                        canvas.clipPath(path, ClipMode.DIFFERENCE, true);
+                        canvas.drawPath(path, sp);
+                        canvas.restore();
+                    }
+                }
             }
         }
 
@@ -690,15 +685,18 @@ public class WatermarkModule extends HUDModule {
 
         if (isShadowEnabled()) {
             float r = getShadowRadius();
-            try (Paint sp = new Paint()) {
-                sp.setColor(SkiaRenderer.multiplyAlpha(0x55000000, alpha));
-                sp.setImageFilter(ImageFilter.makeBlur(r, r, FilterTileMode.DECAL));
-                canvas.save();
-                SkiaRenderer.clipRRect(canvas, x - SHADOW_SPREAD, yTop - SHADOW_SPREAD,
-                        w + 2f * SHADOW_SPREAD, H + 2f * SHADOW_SPREAD, RADIUS + SHADOW_SPREAD, ClipMode.DIFFERENCE);
-                canvas.drawRRect(io.github.humbleui.types.RRect.makeXYWH(x - SHADOW_SPREAD, yTop - SHADOW_SPREAD,
-                        w + 2f * SHADOW_SPREAD, H + 2f * SHADOW_SPREAD, RADIUS + SHADOW_SPREAD), sp);
-                canvas.restore();
+            try (PathBuilder pb = new PathBuilder()) {
+                pb.addRRect(io.github.humbleui.types.RRect.makeXYWH(x, yTop, w, H, RADIUS));
+                try (Path path = pb.build()) {
+                    try (Paint sp = new Paint()) {
+                        sp.setColor(SkiaRenderer.multiplyAlpha(0x55000000, alpha));
+                        sp.setImageFilter(ImageFilter.makeBlur(r, r, FilterTileMode.DECAL));
+                        canvas.save();
+                        canvas.clipPath(path, ClipMode.DIFFERENCE, true);
+                        canvas.drawPath(path, sp);
+                        canvas.restore();
+                    }
+                }
             }
         }
 

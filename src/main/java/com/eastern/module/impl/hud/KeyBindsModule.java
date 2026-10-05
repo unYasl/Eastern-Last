@@ -10,12 +10,7 @@ import com.eastern.util.MathUtil;
 import com.eastern.util.font.SkiaFontManager;
 import com.eastern.util.skia.BlurUtil;
 import com.eastern.util.skia.SkiaRenderer;
-import io.github.humbleui.skija.Canvas;
-import io.github.humbleui.skija.Font;
-import io.github.humbleui.skija.Image;
-import io.github.humbleui.skija.Paint;
-import io.github.humbleui.skija.PaintMode;
-import io.github.humbleui.skija.Surface;
+import io.github.humbleui.skija.*;
 import io.github.humbleui.types.RRect;
 import io.github.humbleui.types.Rect;
 import net.minecraft.client.MinecraftClient;
@@ -202,18 +197,31 @@ public class KeyBindsModule extends HUDModule {
         // ===== 阴影（PotionHud 同款：DIFFERENCE 裁剪 + DECAL 模糊外圈）=====
         if (isShadowEnabled()) {
             float sr = getShadowRadius();
-            float spread = sr * 0.6f;
-            try (Paint sp = new Paint()) {
-                sp.setColor(applyAlphaF(0xFF000000, 0.45f));
-                sp.setImageFilter(io.github.humbleui.skija.ImageFilter.makeBlur(
-                        sr, sr, io.github.humbleui.skija.FilterTileMode.DECAL));
-                canvas.save();
-                SkiaRenderer.clipRRect(canvas, -spread, top - spread,
-                        w + 2f * spread, h + 2f * spread, r + spread,
-                        io.github.humbleui.skija.ClipMode.DIFFERENCE);
-                canvas.drawRRect(RRect.makeXYWH(-spread, top - spread,
-                        w + 2f * spread, h + 2f * spread, r + spread), sp);
-                canvas.restore();
+//            float spread = sr * 0.6f;
+//            try (Paint sp = new Paint()) {
+//                sp.setColor(applyAlphaF(0xFF000000, 0.45f));
+//                sp.setImageFilter(io.github.humbleui.skija.ImageFilter.makeBlur(
+//                        sr, sr, io.github.humbleui.skija.FilterTileMode.DECAL));
+//                canvas.save();
+//                SkiaRenderer.clipRRect(canvas, -spread, top - spread,
+//                        w + 2f * spread, h + 2f * spread, r + spread,
+//                        io.github.humbleui.skija.ClipMode.DIFFERENCE);
+//                canvas.drawRRect(RRect.makeXYWH(-spread, top - spread,
+//                        w + 2f * spread, h + 2f * spread, r + spread), sp);
+//                canvas.restore();
+//            }
+            try (PathBuilder pathBuilder = new PathBuilder()) {
+                pathBuilder.addRRect(RRect.makeXYWH(0f, top, w, h, r));
+                try (Path path = pathBuilder.build()) {
+                    try (Paint paint = new Paint()) {
+                        paint.setColor(0x55000000);
+                        paint.setImageFilter(ImageFilter.makeBlur(sr, sr, FilterTileMode.DECAL));
+                        canvas.save();
+                        canvas.clipPath(path, ClipMode.DIFFERENCE, true);
+                        canvas.drawPath(path, paint);
+                        canvas.restore();
+                    }
+                }
             }
         }
 

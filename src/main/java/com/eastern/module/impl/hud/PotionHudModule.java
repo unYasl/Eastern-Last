@@ -8,10 +8,7 @@ import com.eastern.module.value.impl.BoolValue;
 import com.eastern.util.font.SkiaFontManager;
 import com.eastern.util.skia.BlurUtil;
 import com.eastern.util.skia.SkiaRenderer;
-import io.github.humbleui.skija.Canvas;
-import io.github.humbleui.skija.ClipMode;
-import io.github.humbleui.skija.Image;
-import io.github.humbleui.skija.Surface;
+import io.github.humbleui.skija.*;
 import io.github.humbleui.types.RRect;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.resource.language.I18n;
@@ -265,16 +262,18 @@ public class PotionHudModule extends HUDModule {
 
         if (isShadowEnabled()) {
             float sr = getShadowRadius();
-            try (io.github.humbleui.skija.Paint sp = new io.github.humbleui.skija.Paint()) {
-                sp.setColor(SkiaRenderer.multiplyAlpha(SHADOW_COLOR, alpha));
-                sp.setImageFilter(io.github.humbleui.skija.ImageFilter.makeBlur(
-                        sr, sr, io.github.humbleui.skija.FilterTileMode.DECAL));
-                canvas.save();
-                SkiaRenderer.clipRRect(canvas, x - SHADOW_SPREAD, y - SHADOW_SPREAD,
-                        w + 2f * SHADOW_SPREAD, h + 2f * SHADOW_SPREAD, RADIUS + SHADOW_SPREAD, ClipMode.DIFFERENCE);
-                canvas.drawRRect(RRect.makeXYWH(x - SHADOW_SPREAD, y - SHADOW_SPREAD,
-                        w + 2f * SHADOW_SPREAD, h + 2f * SHADOW_SPREAD, RADIUS + SHADOW_SPREAD), sp);
-                canvas.restore();
+            try (PathBuilder pb = new PathBuilder()) {
+                pb.addRRect(RRect.makeXYWH(x, y, w, h, RADIUS));
+                try (Path path = pb.build()) {
+                    try (Paint sp = new Paint()) {
+                        sp.setColor(SkiaRenderer.multiplyAlpha(SHADOW_COLOR, alpha));
+                        sp.setImageFilter(ImageFilter.makeBlur(sr, sr, FilterTileMode.DECAL));
+                        canvas.save();
+                        canvas.clipPath(path, ClipMode.DIFFERENCE, true);
+                        canvas.drawPath(path, sp);
+                        canvas.restore();
+                    }
+                }
             }
         }
 
@@ -350,16 +349,18 @@ public class PotionHudModule extends HUDModule {
 
             if (isShadowEnabled()) {
                 float sr = getShadowRadius();
-                try (io.github.humbleui.skija.Paint sp = new io.github.humbleui.skija.Paint()) {
-                    sp.setColor(SkiaRenderer.multiplyAlpha(SHADOW_COLOR, alpha));
-                    sp.setImageFilter(io.github.humbleui.skija.ImageFilter.makeBlur(
-                            sr, sr, io.github.humbleui.skija.FilterTileMode.DECAL));
-                    canvas.save();
-                    SkiaRenderer.clipRRect(canvas, -SHADOW_SPREAD, y - SHADOW_SPREAD,
-                            w + 2f * SHADOW_SPREAD, ROW_H + 2f * SHADOW_SPREAD, RADIUS + SHADOW_SPREAD, ClipMode.DIFFERENCE);
-                    canvas.drawRRect(RRect.makeXYWH(-SHADOW_SPREAD, y - SHADOW_SPREAD,
-                            w + 2f * SHADOW_SPREAD, ROW_H + 2f * SHADOW_SPREAD, RADIUS + SHADOW_SPREAD), sp);
-                    canvas.restore();
+                try (PathBuilder pb = new PathBuilder()) {
+                    pb.addRRect(RRect.makeXYWH(0f, y, w, ROW_H, RADIUS));
+                    try (Path path = pb.build()) {
+                        try (Paint sp = new Paint()) {
+                            sp.setColor(SkiaRenderer.multiplyAlpha(SHADOW_COLOR, alpha));
+                            sp.setImageFilter(ImageFilter.makeBlur(sr, sr, FilterTileMode.DECAL));
+                            canvas.save();
+                            canvas.clipPath(path, ClipMode.DIFFERENCE, true);
+                            canvas.drawPath(path, sp);
+                            canvas.restore();
+                        }
+                    }
                 }
             }
             canvas.save();

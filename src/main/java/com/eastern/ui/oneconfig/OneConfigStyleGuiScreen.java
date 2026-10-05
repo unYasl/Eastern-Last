@@ -14,14 +14,10 @@ import com.eastern.util.animation.anime.Easings;
 import com.eastern.util.font.SkiaFontManager;
 import com.eastern.util.skia.BlurUtil;
 import com.eastern.util.skia.SkiaRenderer;
+import io.github.humbleui.skija.*;
 import io.github.humbleui.skija.Canvas;
-import io.github.humbleui.skija.ClipMode;
-import io.github.humbleui.skija.FilterTileMode;
 import io.github.humbleui.skija.Font;
-import io.github.humbleui.skija.ImageFilter;
 import io.github.humbleui.skija.Paint;
-import io.github.humbleui.skija.Shader;
-import io.github.humbleui.skija.Surface;
 import io.github.humbleui.types.RRect;
 import io.github.humbleui.types.Rect;
 import net.minecraft.client.gui.Click;
@@ -33,6 +29,7 @@ import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 
 import java.awt.*;
+import java.awt.Color;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -303,16 +300,18 @@ public class OneConfigStyleGuiScreen extends Screen implements IMinecraft {
         float t = Math.min(1f, Math.max(0f, strength / 100f));
         float blur = 32f * (0.25f + 0.75f * t);
         int alpha = (int) (255 * t * 0.7f) & 0xFF;
-        final float spread = 8f;
-        try (Paint paint = new Paint()) {
-            paint.setColor((alpha << 24) | 0x000000);
-            paint.setImageFilter(ImageFilter.makeBlur(blur, blur, FilterTileMode.DECAL));
-            canvas.save();
-            SkiaRenderer.clipRRect(canvas, x - spread, y - spread,
-                    w + 2f * spread, h + 2f * spread, r + spread, ClipMode.DIFFERENCE);
-            canvas.drawRRect(RRect.makeXYWH(x - spread, y - spread,
-                    w + 2f * spread, h + 2f * spread, r + spread), paint);
-            canvas.restore();
+        try (PathBuilder pb = new PathBuilder()) {
+            pb.addRRect(RRect.makeXYWH(x, y, w, h, r));
+            try (Path path = pb.build()) {
+                try (Paint paint = new Paint()) {
+                    paint.setColor((alpha << 24) | 0x000000);
+                    paint.setImageFilter(ImageFilter.makeBlur(blur, blur, FilterTileMode.DECAL));
+                    canvas.save();
+                    canvas.clipPath(path, ClipMode.DIFFERENCE, true);
+                    canvas.drawPath(path, paint);
+                    canvas.restore();
+                }
+            }
         }
     }
 

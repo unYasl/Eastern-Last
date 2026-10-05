@@ -75,10 +75,11 @@ public class EasternMultiplayerScreen extends Screen {
     private float backBtnHover, refreshBtnHover, searchHoverP, joinHover, addHover, directHover, deleteHover;
     private float formConfirmHover, formCancelHover;
     private float nameFieldHover, addressFieldHover;
+    private float viaBtnHover;
 
     private final List<Hit> hits = new ArrayList<>();
     private Rect backRect, refreshRect, searchRect, joinRect, addRect, directRect, deleteRect;
-    private Rect nameFieldRect, addressFieldRect, formConfirmRect, formCancelRect;
+    private Rect nameFieldRect, addressFieldRect, formConfirmRect, formCancelRect, viaBtnRect;
 
     private record Hit(Rect rect, int id, int index) {
     }
@@ -86,7 +87,7 @@ public class EasternMultiplayerScreen extends Screen {
     private static final int HIT_BACK = 1, HIT_SEARCH = 2, HIT_ROW = 3,
             HIT_JOIN = 4, HIT_ADD = 5, HIT_DIRECT = 6, HIT_DELETE = 7,
             HIT_FIELD_NAME = 8, HIT_FIELD_ADDRESS = 9,
-            HIT_FORM_CONFIRM = 10, HIT_FORM_CANCEL = 11, HIT_REFRESH = 12;
+            HIT_FORM_CONFIRM = 10, HIT_FORM_CANCEL = 11, HIT_REFRESH = 12, HIT_VIA = 13;
 
     public EasternMultiplayerScreen() {
         super(Text.of("Eastern Multiplayer"));
@@ -234,11 +235,19 @@ public class EasternMultiplayerScreen extends Screen {
                     titleFont, ColorUtils.applyAlpha(MenuUi.TEXT_PRIMARY, alpha));
         }
 
+        viaBtnRect = Rect.makeXYWH(px + pw - pad - iconBtnSize, py + (headerH - iconBtnSize) / 2f,
+                iconBtnSize, iconBtnSize);
+        viaBtnHover = MathUtil.lerp(dt * 12f, viaBtnHover, MenuUi.hit(viaBtnRect, mx, my) ? 1f : 0f);
+        MenuUi.drawIconButton(canvas, background, viaBtnRect.getLeft(), viaBtnRect.getTop(), iconBtnSize,
+                viaBtnHover, StarainIcon.AUTO_AWESOME, alpha);
+        hits.add(new Hit(viaBtnRect, HIT_VIA, 0));
+
         boolean formMode = mode != Mode.LIST;
         if (!formMode) {
             float searchW = 210f * ui;
             float searchH = 34f * ui;
-            searchRect = Rect.makeXYWH(px + pw - pad - searchW, py + (headerH - searchH) / 2f, searchW, searchH);
+            searchRect = Rect.makeXYWH(viaBtnRect.getLeft() - 8f * ui - searchW,
+                    py + (headerH - searchH) / 2f, searchW, searchH);
             searchHoverP = MathUtil.lerp(dt * 12f, searchHoverP,
                     MenuUi.hit(searchRect, mx, my) ? 1f : 0f);
             boolean caret = (now / 500) % 2 == 0;
@@ -627,6 +636,10 @@ public class EasternMultiplayerScreen extends Screen {
                     }
                     case HIT_REFRESH -> {
                         refreshServers();
+                        return true;
+                    }
+                    case HIT_VIA -> {
+                        MinecraftClient.getInstance().setScreen(new EasternViaFabricPlusScreen());
                         return true;
                     }
                     case HIT_SEARCH -> {
